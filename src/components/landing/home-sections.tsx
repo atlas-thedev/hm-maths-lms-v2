@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView, useScroll, useSpring } from "framer-motion";
-import { ArrowRight, BellRing, Check, Clapperboard, MapPin, Phone, Play, Quote, Wifi, Youtube } from "lucide-react";
+import { ArrowRight, BellRing, BookOpen, Clapperboard, FileText, MapPin, MonitorPlay, Package, Phone, Play, Quote, RefreshCw, Wifi, Youtube } from "lucide-react";
 import { TelegramGlyph, WhatsAppIcon } from "@/components/brand-icons";
 import { useLocale, useSite, useT, useTownKeys } from "@/i18n/client";
 import { ChannelAvatar } from "@/components/channel-avatar";
@@ -11,7 +11,7 @@ import { channelTitle } from "@/lib/site-data";
 import { cn, whatsappLink } from "@/lib/utils";
 import { SL_DISTRICTS, SL_VIEWBOX } from "./sl-map-data";
 import { Sticker } from "./sticker";
-import { Magnetic, SplitReveal, TiltCard } from "./motion-kit";
+import { Magnetic, SplitReveal } from "./motion-kit";
 import { HeroBanner } from "./hero-banner";
 import { HeroIntakeCard } from "./hero-intake-card";
 import { HeroPortrait, HeroSilhouettes } from "./hero-silhouettes";
@@ -145,7 +145,7 @@ export function HomeAbout() {
             <p className="mt-3 text-[15px] leading-relaxed text-slate-700">{t("p2")}</p>
             <ul className="mt-5 flex flex-wrap justify-center gap-2">
               {pillars.map((p) => (
-                <li key={p} className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100"><Check className="h-3.5 w-3.5" />{p}</li>
+                <li key={p} className="inline-flex items-center rounded-full bg-brand-50 px-3.5 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">{p}</li>
               ))}
             </ul>
           </motion.div>
@@ -157,26 +157,73 @@ export function HomeAbout() {
 
 /* ---------- our process ---------- */
 type Step = { sticker: string; title: string; text: string };
+const PROCESS_ICONS = [BookOpen, RefreshCw, FileText, MonitorPlay, Package] as const;
+
 export function HomeProcess() {
   const t = useT("landing.home.process");
   const items = t.raw<Step[]>("items") ?? [];
   return (
     <section id="process" className="relative scroll-mt-24 py-14 sm:py-24">
-      <Glow className="left-1/2 top-24 h-96 w-[40rem] -translate-x-1/2 bg-brand-100/60" />
-      <Heading kicker={t("label")} kickerIcon={<Check className="h-3.5 w-3.5" />} title={t("title")} subtitle={t("subtitle")} />
-      <div className="container relative mt-12 flex flex-wrap justify-center gap-5">
-        {items.map((s, k) => (
-          <motion.div key={s.title} {...up((k % 3) * 0.08)} className="w-full sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)]">
-          <TiltCard max={7} className="h-full rounded-3xl">
-          <article
-            className="group h-full w-full rounded-3xl border border-black/[0.05] bg-white/80 p-6 shadow-soft backdrop-blur transition duration-300 hover:shadow-[0_24px_60px_-28px_hsl(var(--brand-500)/.45)]">
-            <div className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-50 to-warning-soft ring-1 ring-brand-100 transition group-hover:scale-105"><Sticker name={s.sticker} size={48} /></div>
-            <h3 className="mt-5 font-display text-lg font-bold text-ink">{s.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">{s.text}</p>
-          </article>
-          </TiltCard>
-          </motion.div>
-        ))}
+      <div className="container max-w-6xl">
+        <motion.div {...up()} className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">{t("label")}</p>
+          <h2 className="mt-2 font-display text-[2rem] font-extrabold leading-[1.14] tracking-tight text-ink sm:text-[2.75rem]">
+            {t("title")}
+          </h2>
+          <p className="mt-3 text-base leading-relaxed text-slate-600">{t("subtitle")}</p>
+        </motion.div>
+
+        <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-6">
+          {items.map((s, k) => {
+            const Icon = PROCESS_ICONS[k % PROCESS_ICONS.length];
+            const num = String(k + 1).padStart(2, "0");
+            const isWide = items.length === 5 && k >= 3;
+            const isFeatured = items.length === 5 && k === 3;
+            return (
+              <motion.article
+                key={s.title}
+                {...up(k * 0.06)}
+                className={cn(
+                  "group relative flex flex-col justify-between rounded-2xl border p-6 transition duration-200 hover:-translate-y-0.5",
+                  isWide ? "md:col-span-3 sm:p-7" : "md:col-span-2",
+                  isFeatured
+                    ? "border-white/10 bg-landing-hero text-white shadow-lift"
+                    : "border-slate-200/80 bg-white text-ink shadow-sm hover:border-primary/35 hover:shadow-md",
+                )}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div
+                    className={cn(
+                      "grid h-11 w-11 shrink-0 place-items-center rounded-xl ring-1 transition-transform duration-200 group-hover:scale-105",
+                      isFeatured
+                        ? "bg-white/10 text-brand-300 ring-white/15"
+                        : "bg-brand-50 text-primary ring-brand-100",
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <span
+                    className={cn(
+                      "font-display text-2xl font-black leading-none tracking-tight tabular-nums",
+                      isFeatured ? "text-white/20" : "text-slate-200 transition-colors group-hover:text-primary/30",
+                    )}
+                  >
+                    {num}
+                  </span>
+                </div>
+
+                <div className="mt-6">
+                  <h3 className={cn("font-display text-lg font-bold tracking-tight", isFeatured ? "text-white" : "text-ink")}>
+                    {s.title}
+                  </h3>
+                  <p className={cn("mt-2 text-sm leading-relaxed", isFeatured ? "text-white/80" : "text-slate-600")}>
+                    {s.text}
+                  </p>
+                </div>
+              </motion.article>
+            );
+          })}
+        </div>
       </div>
     </section>
   );
