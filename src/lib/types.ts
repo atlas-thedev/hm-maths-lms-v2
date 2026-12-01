@@ -80,6 +80,7 @@ export interface Enrollment {
   reviewed_at: string | null;
   /** When this approved month stops opening (approval + ACCESS_DAYS, or a date staff picked). null = no expiry. */
   access_until: string | null;
+  pack_order_id?: string | null;
   created_at: string;
 }
 
@@ -196,6 +197,52 @@ export interface RecordingUnlock {
   note: string | null;
   is_active: boolean;
   created_by: string | null;
+  created_at: string;
+}
+
+export interface StudyPack {
+  id: string;
+  title: string;
+  description: string | null;
+  target_year: number | null;
+  banner_url: string | null;
+  price: number;
+  start_month: string;
+  months: number;
+  include_past_recordings: boolean;
+  sale_ends_at: string | null;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StudyPackClassItem {
+  id: string;
+  title: string;
+  class_type: string;
+  target_year: number | null;
+  fee: number;
+  town: string | null;
+}
+
+export interface StudyPackWithItems extends StudyPack {
+  items: StudyPackClassItem[];
+  /** Regular total if bought separately: sum(item.fee) * months. */
+  regularTotal: number;
+}
+
+export interface PackOrder {
+  id: string;
+  student_id: string;
+  pack_id: string;
+  amount: number | null;
+  slip_url: string | null;
+  bank_ref: string | null;
+  status: EnrollmentStatus;
+  admin_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
   created_at: string;
 }
 

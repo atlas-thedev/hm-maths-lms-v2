@@ -11,19 +11,21 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const isOwner = isOwnerRole(profile.role);
   const isDev = isDeveloperRole(profile.role);
   const [t, tg, tt, ann] = await Promise.all([getT("admin.nav"), getT("admin.navGroups"), getT("admin.tabs"), getAnnouncementSettings()]);
-  const [{ count: pending }, { count: pendingOrders }, { count: toPack }, avatar] = await Promise.all([
+  const [{ count: pending }, { count: pendingPacks }, { count: pendingOrders }, { count: toPack }, avatar] = await Promise.all([
     db.from("enrollments").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    db.from("pack_orders").select("id", { count: "exact", head: true }).eq("status", "pending"),
     db.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending"),
     db.from("deliveries").select("id", { count: "exact", head: true }).in("status", ["to_pack", "packed"]),
     profile.avatar_path ? db.storage.from("avatars").createSignedUrl(profile.avatar_path, 3600) : null,
   ]);
+  const pendingTotal = (pending ?? 0) + (pendingPacks ?? 0);
   const groups: ShellGroup[] = [
     { label: tg("manage"), items: [
       { href: "/admin", label: t("overview"), tab: tt("overview"), icon: "dashboard", exact: true },
       ...(isOwner ? [{ href: "/admin/owner", label: t("owner"), icon: "shield" } as ShellItem] : []),
       ...(isDev ? [{ href: "/dev", label: t("developer"), icon: "code" } as ShellItem] : []),
       { href: "/admin/attendance", label: t("attendance"), tab: tt("attendance"), icon: "qr" },
-      { href: "/admin/payments", label: t("payments"), tab: tt("payments"), icon: "payments", badge: pending ?? 0 },
+      { href: "/admin/payments", label: t("payments"), tab: tt("payments"), icon: "payments", badge: pendingTotal },
       { href: "/admin/deliveries", label: t("deliveries"), icon: "delivery", badge: toPack ?? 0 },
       { href: "/admin/classes", label: t("classes"), icon: "classes" },
       { href: "/admin/timetable", label: t("timetable"), icon: "timetable" },

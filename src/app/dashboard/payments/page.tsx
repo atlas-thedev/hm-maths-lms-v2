@@ -7,7 +7,7 @@ import { BankDetails } from "@/components/bank-details";
 import { CopyButton } from "@/components/copy-button";
 import { ButtonLink, Card, CardContent, CardHeader, CardTitle, IconTile, PageHeader, StatCard, buttonVariants, type Tone } from "@/components/ui";
 import { getFormat, getT } from "@/i18n/server";
-import { cn, currentMonth, formatLKR, isComboChildEnrollment } from "@/lib/utils";
+import { cn, currentMonth, formatLKR, isComboChildEnrollment, isPackChildEnrollment, shiftMonth } from "@/lib/utils";
 import { PaymentHistory, type PaymentRow } from "./payment-history";
 
 export async function generateMetadata() {
@@ -15,23 +15,35 @@ export async function generateMetadata() {
 }
 
 type OrderRow = { id: string; product_id: string; products: { title: string } | null; quantity: number; amount: number | null; status: string; created_at: string; slip_url: string | null; admin_note: string | null };
+type PackOrderRow = { id: string; pack_id: string; amount: number | null; status: string; bank_ref: string | null; created_at: string; slip_url: string | null; admin_note: string | null; study_packs: { title: string; start_month: string; months: number } | null };
 
 export default async function PaymentsPage() {
   const { db, user, profile } = await requireUser();
   const [t, tc, f] = await Promise.all([getT("portal.payments"), getT("common"), getFormat()]);
-  const [enrollments, { data: orderData }] = await Promise.all([
+  const [enrollments, { data: orderData }, { data: packOrderData }] = await Promise.all([
     getMyEnrollments(db, user.id),
     db.from("orders").select("*, products(title)").eq("student_id", user.id).order("created_at", { ascending: false }),
+    db.from("pack_orders").select("id, pack_id, amount, status, bank_ref, created_at, slip_url, admin_note, study_packs(title, start_month, months)").eq("student_id", user.id).order("created_at", { ascending: false }),
   ]);
   const orders = (orderData ?? []) as OrderRow[];
+  const packOrders = (packOrderData ?? []) as unknown as PackOrderRow[];
 
   type Raw = Omit<PaymentRow, "amount" | "date" | "group"> & { value: number | null; iso: string };
   const raw: Raw[] = [
-    ...enrollments.filter((e) => !isComboChildEnrollment(e)).map((e) => ({
+    ...enrollments.filter((e) => !isComboChildEnrollment(e) && !isPackChildEnrollment(e)).map((e) => ({
       key: `c-${e.id}`, kind: "class" as const, item: e.classes?.title ?? t("classFee"), detail: f.month(e.month),
       value: e.amount ?? e.classes?.fee ?? null, status: e.status, ref: e.bank_ref, shortId: e.id.slice(0, 8), iso: e.created_at,
       slip: e.slip_url, note: e.admin_note, retryHref: e.status === "rejected" ? `/dashboard/store/class/${e.class_id}?month=${e.month}` : null,
     })),
+    ...packOrders.map((p) => {
+      const sp = p.study_packs;
+      const range = sp ? (sp.months > 1 ? `${f.month(sp.start_month)} – ${f.month(shiftMonth(sp.start_month, sp.months - 1))}` : f.month(sp.start_month)) : t("studyPack");
+      return {
+        key: `p-${p.id}`, kind: "pack" as const, item: sp?.title ?? t("studyPack"), detail: range,
+        value: p.amount, status: p.status, ref: p.bank_ref, shortId: p.id.slice(0, 8), iso: p.created_at,
+        slip: p.slip_url, note: p.admin_note, retryHref: p.status === "rejected" ? `/dashboard/store/pack/${p.pack_id}` : null,
+      };
+    }),
     ...orders.map((o) => ({
       key: `o-${o.id}`, kind: "order" as const, item: o.products?.title ?? t("tuteBook"), detail: t("qty", { n: o.quantity }),
       value: o.amount, status: o.status, ref: null, shortId: o.id.slice(0, 8), iso: o.created_at,

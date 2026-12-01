@@ -699,3 +699,126 @@ export async function updateRecordingUnlockAction(_p: ActionState, fd: FormData)
   revalidatePath("/dashboard/classes", "layout");
   return { ok: true, message: await m(`recordingUnlock.${op === "delete" ? "deleted" : op === "activate" ? "activated" : "paused"}`) };
 }
+
+// ──────────────────────────── Study Packs ────────────────────────────
+const PACK_BANNER_RE = /^\/api\/storage\/public\/class-banners\/packs\/[A-Za-z0-9_.-]+$/;
+
+export async function saveStudyPackAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db, profile } = await requireAdmin();
+  const id = optStr(fd, "id");
+  if (id && !UUID_RE.test(id)) return { error: await m("studyPack.invalid") };
+
+  const title = str(fd, "title");
+  if (title.length < 2 || title.length > 160) return { error: await m("studyPack.title") };
+
+  const description = optStr(fd, "description")?.slice(0, 2000) ?? null;
+  const target_year = optInt(fd, "target_year");
+  if (target_year !== null && !(AL_YEARS as readonly number[]).includes(target_year)) return { error: await m("studyPack.year") };
+
+  const price = Number(str(fd, "price") || 0);
+  if (!Number.isFinite(price) || price < 0) return { error: await m("fee") };
+
+  const start_month = str(fd, "start_month");
+  if (!MONTH_RE.test(start_month)) return { error: await m("month") };
+
+  const months = optInt(fd, "months") ?? 1;
+  if (!Number.isInteger(months) || months < 1 || months > 12) return { error: await m("studyPack.months") };
+
+  const classIds = [...new Set(fd.getAll("class_ids").map((v) => String(v).trim()).filter((v) => UUID_RE.test(v)))];
+  if (!classIds.length) return { error: await m("studyPack.classesRequired") };
+
+  const banner_url = optStr(fd, "banner_url");
+  if (banner_url && !PACK_BANNER_RE.test(banner_url)) return { error: await m("studyPack.banner") };
+
+  const saleEndsDate = optStr(fd, "sale_ends_on");
+  let sale_ends_at: string | null = null;
+  if (saleEndsDate) {
+    if (!DATE_RE.test(saleEndsDate)) return { error: await m("studyPack.saleEnds") };
+    sale_ends_at = colomboLocalToISO(`${saleEndsDate}T23:59`);
+    if (!sale_ends_at) return { error: await m("studyPack.saleEnds") };
+  }
+
+  const row = {
+    title,
+    description,
+    target_year,
+    banner_url,
+    price,
+    start_month,
+    months,
+    include_past_recordings: bool(fd, "include_past_recordings"),
+    sale_ends_at,
+    is_active: id ? bool(fd, "is_active") : true,
+  };
+
+  let packId = id;
+  if (id) {
+    const { error } = await db.from("study_packs").update(row).eq("id", id);
+    if (error) return fail(error, await m("fail.saveStudyPack"));
+    await db.from("study_pack_items").delete().eq("pack_id", id);
+  } else {
+    const { data, error } = await db.from("study_packs").insert({ ...row, created_by: profile.id }).select("id").single();
+    if (error || !data) return fail(error, await m("fail.saveStudyPack"));
+    packId = data.id as string;
+  }
+
+  const { error: itemsErr } = await db.from("study_pack_items").insert(classIds.map((cid) => ({ pack_id: packId, class_id: cid })));
+  if (itemsErr) return fail(itemsErr, await m("fail.saveStudyPack"));
+
+  const { recordAuditLog } = await import("@/lib/settings");
+  await recordAuditLog({
+    actorId: profile.id, actorName: profile.full_name, actorRole: profile.role,
+    category: "settings", action: id ? "study_pack_update" : "study_pack_create", targetId: packId,
+    summary: `${id ? "Updated" : "Created"} Study Pack "${title}" (${start_month}, ${months}m, LKR ${price})`,
+    details: { classIds, ...row },
+  });
+
+  revalidatePath("/admin/store", "layout");
+  revalidatePath("/dashboard/store", "layout");
+  revalidatePath("/store");
+  return { ok: true, message: await m(id ? "studyPack.updated" : "studyPack.created") };
+}
+
+export async function updateStudyPackAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db, profile } = await requireAdmin();
+  const id = str(fd, "id");
+  const op = str(fd, "op");
+  if (!UUID_RE.test(id) || !["activate", "hide", "delete"].includes(op)) return { error: await m("studyPack.invalid") };
+
+  if (op === "delete") {
+    const { error } = await db.from("study_packs").delete().eq("id", id);
+    if (error) return { error: await m("studyPack.hasOrders") };
+  } else {
+    const { error } = await db.from("study_packs").update({ is_active: op === "activate" }).eq("id", id);
+    if (error) return fail(error, await m("fail.saveStudyPack"));
+  }
+
+  const { recordAuditLog } = await import("@/lib/settings");
+  await recordAuditLog({
+    actorId: profile.id, actorName: profile.full_name, actorRole: profile.role,
+    category: "settings", action: `study_pack_${op}`, targetId: id,
+    summary: `Study Pack: ${op}`,
+  });
+
+  revalidatePath("/admin/store", "layout");
+  revalidatePath("/dashboard/store", "layout");
+  revalidatePath("/store");
+  return { ok: true, message: await m(`studyPack.${op === "delete" ? "deleted" : op === "activate" ? "activated" : "hidden"}`) };
+}
+
+export async function reviewPackOrderAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db } = await requireAdmin();
+  const id = str(fd, "id");
+  const status = str(fd, "decision");
+  const note = optStr(fd, "admin_note")?.slice(0, 300) ?? null;
+  if (!UUID_RE.test(id) || (status !== "approved" && status !== "rejected")) return { error: await m("decision") };
+
+  const patch: Record<string, unknown> = { status };
+  if (note !== null) patch.admin_note = note;
+  const { error } = await db.from("pack_orders").update(patch).eq("id", id);
+  if (error) return fail(error, await m("fail.update"));
+
+  revalidatePath("/admin", "layout");
+  revalidatePath("/dashboard", "layout");
+  return { ok: true, message: await m(status === "approved" ? "studyPack.orderApproved" : "rejected") };
+}

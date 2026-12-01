@@ -80,7 +80,10 @@
     "emailInvalid": "Enter a valid e-mail address.",
     "photoFailed": "Could not update your profile photo. Please try again.",
     "photoSaved": "Profile photo updated.",
-    "photoRemoved": "Profile photo removed."
+    "photoRemoved": "Profile photo removed.",
+    "packUnavailable": "This study pack is no longer available.",
+    "packPendingExists": "You already sent a slip for this study pack that is waiting for approval.",
+    "packSubmitted": "Study pack slip submitted! All included classes will unlock once approved."
   },
   "delivery": {
     "notFound": "That parcel wasn't found.",
@@ -170,7 +173,8 @@
       "saveEvent": "Could not save the event",
       "deleteUser": "Could not delete the account.",
       "gallery": "Could not save the gallery",
-      "saveRecordingUnlock": "Could not save past-recordings rule"
+      "saveRecordingUnlock": "Could not save past-recordings rule",
+      "saveStudyPack": "Could not save study pack"
     },
     "granted": "Access granted to {name}.",
     "grantedUntil": "Access granted to {name} until {date}.",
@@ -231,6 +235,22 @@
       "activated": "Rule activated.",
       "paused": "Rule paused.",
       "deleted": "Rule removed."
+    },
+    "studyPack": {
+      "invalid": "Invalid study pack request.",
+      "title": "Enter a pack title (2–160 characters).",
+      "year": "Choose a valid exam year.",
+      "months": "Number of months must be between 1 and 12.",
+      "classesRequired": "Select at least one class to include in this pack.",
+      "banner": "Upload the cover image using the upload button.",
+      "saleEnds": "Enter a valid sale end date.",
+      "created": "Study pack created.",
+      "updated": "Study pack updated.",
+      "activated": "Study pack is now live in the Store.",
+      "hidden": "Study pack hidden from the Store.",
+      "deleted": "Study pack deleted.",
+      "hasOrders": "Students have already ordered this pack — hide it instead of deleting.",
+      "orderApproved": "Study pack approved! All included classes & months are unlocked."
     }
   },
   "papers": {

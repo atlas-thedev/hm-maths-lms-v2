@@ -924,6 +924,68 @@ await db.exec(sql41); await db.exec(sql41); // idempotent re-run
   await as(STAFF, () => q(`delete from public.recording_unlocks where id=$1`, [rule.id]));
   assert.equal((await as(STAFF, () => q(`select count(*)::int as n from public.recording_unlocks`)))[0].n, 0);
   console.log("✓ 0041: past-recordings unlock rules work for Dec/Nov payers, Combos, tute PDFs, from_month, expiry & regular admins");
+
+  // ---- 0042: multi-month Study Packs in the shop
+  const sql42 = readFileSync(new URL("../db/migrations/0042_study_packs.sql", import.meta.url), "utf8");
+  await db.exec(sql42); await db.exec(sql42); // idempotent re-run
+
+  // Create lessons for 2027-01..2027-03 and a past 2026-10 lesson on c1 & c2
+  for (const m of ["2027-01", "2027-02", "2027-03"]) {
+    await as(OWNER, () => q(`insert into public.lessons (class_id, month, title, youtube_url) values ($1,$2,$3,'https://youtu.be/dQw4w9WgXcQ')`, [c1.id, m, `P1-${m}`]));
+    await as(OWNER, () => q(`insert into public.lessons (class_id, month, title, youtube_url) values ($1,$2,$3,'https://youtu.be/dQw4w9WgXcQ')`, [c2.id, m, `P2-${m}`]));
+  }
+
+  // Student blocked from creating pack; regular STAFF admin allowed!
+  await fails(as(S1, () => q(`insert into public.study_packs (title, price, start_month, months) values ('Hack', 100, '2027-01', 3)`)), "student creating study pack");
+  const [pack] = await as(STAFF, () => q(
+    `insert into public.study_packs (title, description, target_year, price, start_month, months, include_past_recordings, is_active, created_by)
+     values ('2027 Jan-Mar Full Pack', 'Theory + Paper for 3 months', 2027, 9000, '2027-01', 3, true, true, $1) returning id`,
+    [STAFF],
+  ));
+  await as(STAFF, () => q(`insert into public.study_pack_items (pack_id, class_id) values ($1,$2),($1,$3)`, [pack.id, c1.id, c2.id]));
+
+  // Public (anon) & students can read active pack + items
+  assert.equal((await as(null, () => q(`select id from public.study_packs where id=$1`, [pack.id]))).length, 1);
+  assert.equal((await as(null, () => q(`select class_id from public.study_pack_items where pack_id=$1`, [pack.id]))).length, 2);
+
+  // S1 independently paid for c1 2027-01 already (must survive if pack is later rejected!)
+  await as(OWNER, () => q(`insert into public.enrollments (student_id,class_id,month,status,amount,access_until) values ($1,$2,'2027-01','approved',3000, now() + interval '40 days')`, [S1, c1.id]));
+
+  // S1 submits a slip for the pack trying to spoof price=1 & status='approved' -> trigger locks price=9000 & status='pending'
+  const [po] = await as(S1, () => q(
+    `insert into public.pack_orders (student_id, pack_id, amount, status, slip_url, bank_ref)
+     values ($1,$2, 1, 'approved', $3, 'REF-PACK-1') returning id, amount, status`,
+    [S1, pack.id, `${S1}/pack-slip.jpg`],
+  ));
+  assert.equal(Number(po.amount), 9000);
+  assert.equal(po.status, "pending");
+
+  // Duplicate pending order for same pack blocked
+  await fails(as(S1, () => q(`insert into public.pack_orders (student_id, pack_id, slip_url) values ($1,$2,$3)`, [S1, pack.id, `${S1}/pack-slip2.jpg`])), "duplicate pending pack order");
+  // Student cannot approve their own pack order (RLS allows 0 rows to be updated)
+  assert.equal((await as(S1, () => q(`update public.pack_orders set status='approved' where id=$1 returning id`, [po.id]))).length, 0);
+  assert.equal((await q(`select status from public.pack_orders where id=$1`, [po.id]))[0].status, "pending");
+
+  // Before approval: S1 does NOT have c2 2027-01..03 or c2 2026-10
+  assert.equal((await as(S1, () => q(`select count(*)::int as n from public.lessons where class_id=$1`, [c2.id])))[0].n, 0);
+
+  // Regular STAFF admin approves the pack order
+  const auditBefore = (await q(`select count(*)::int as n from public.admin_audit_logs where student_id=$1`, [S1]))[0].n;
+  const notifBefore = (await q(`select count(*)::int as n from public.notifications where user_id=$1`, [S1]))[0].n;
+  await as(STAFF, () => q(`update public.pack_orders set status='approved' where id=$1`, [po.id]));
+
+  // S1 now sees ALL 3 months (2027-01, 02, 03) PLUS past 2026-10 on c2 (because include_past_recordings = true)!
+  const c2Months = (await as(S1, () => q(`select month from public.lessons where class_id=$1 order by month`, [c2.id]))).map((r) => r.month);
+  assert.deepEqual(c2Months, ["2026-10", "2027-01", "2027-02", "2027-03"]);
+  // Exactly ONE audit log and ONE notification (no duplicates from the 6 child enrollment rows!)
+  assert.equal((await q(`select count(*)::int as n from public.admin_audit_logs where student_id=$1`, [S1]))[0].n, auditBefore + 1);
+  assert.equal((await q(`select count(*)::int as n from public.notifications where user_id=$1`, [S1]))[0].n, notifBefore + 1);
+
+  // Rejecting after approval removes ONLY pack-created enrollments (keeps S1's independently paid c1 2027-01!)
+  await as(STAFF, () => q(`update public.pack_orders set status='rejected', admin_note='Wrong amount' where id=$1`, [po.id]));
+  assert.equal((await as(S1, () => q(`select count(*)::int as n from public.lessons where class_id=$1`, [c2.id])))[0].n, 0);
+  assert.equal((await q(`select count(*)::int as n from public.enrollments where student_id=$1 and class_id=$2 and month='2027-01' and status='approved'`, [S1, c1.id]))[0].n, 1, "independently paid month preserved on pack rejection");
+  console.log("✓ 0042: Study Packs lock price, unlock classes × months + past recordings on approve, avoid double-counting, and roll back cleanly on reject");
 }
 
 console.log("\nALL SQL TESTS PASSED");

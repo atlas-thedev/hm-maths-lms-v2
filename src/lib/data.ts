@@ -1,6 +1,6 @@
 import "server-only";
 import type { DbClient } from "@/lib/db/types";
-import type { ClassRow, Enrollment, Lesson, Notice } from "@/lib/types";
+import type { ClassRow, Enrollment, Lesson, Notice, StudyPack, StudyPackClassItem, StudyPackWithItems } from "@/lib/types";
 import { LIVE_DURATION_MINUTES, LIVE_GRACE_MINUTES, LIVE_UNLOCK_MINUTES } from "@/lib/constants";
 
 export type EnrollmentWithClass = Enrollment & { classes: ClassRow | null };
@@ -8,6 +8,32 @@ export type EnrollmentWithClass = Enrollment & { classes: ClassRow | null };
 export async function getMyEnrollments(db: DbClient, uid: string) {
   const { data } = await db.from("enrollments").select("*, classes(*)").eq("student_id", uid).order("month", { ascending: false });
   return (data ?? []) as EnrollmentWithClass[];
+}
+
+/** Fetch Study Packs along with their included classes and calculated regular total. */
+export async function getStudyPacks(db: DbClient, opts?: { activeOnly?: boolean }): Promise<StudyPackWithItems[]> {
+  let q = db.from("study_packs").select("*").order("is_active", { ascending: false }).order("created_at", { ascending: false });
+  if (opts?.activeOnly) q = q.eq("is_active", true);
+  const { data: packRows } = await q;
+  const packs = (packRows ?? []) as StudyPack[];
+  if (!packs.length) return [];
+  const ids = packs.map((p) => p.id);
+  const { data: itemRows } = await db
+    .from("study_pack_items")
+    .select("pack_id, classes(id, title, class_type, target_year, fee, town)")
+    .in("pack_id", ids);
+  const byPack = new Map<string, StudyPackClassItem[]>();
+  for (const row of (itemRows ?? []) as unknown as { pack_id: string; classes: StudyPackClassItem | null }[]) {
+    if (!row.classes) continue;
+    const list = byPack.get(row.pack_id) ?? [];
+    list.push({ ...row.classes, fee: Number(row.classes.fee ?? 0) });
+    byPack.set(row.pack_id, list);
+  }
+  return packs.map((p) => {
+    const items = (byPack.get(p.id) ?? []).sort((a, b) => a.title.localeCompare(b.title));
+    const regularTotal = items.reduce((acc, c) => acc + Number(c.fee ?? 0), 0) * Number(p.months ?? 1);
+    return { ...p, price: Number(p.price ?? 0), items, regularTotal };
+  });
 }
 
 /** Class + the months this user may open (all lesson months for free classes / admins, plus unlocked past months). */

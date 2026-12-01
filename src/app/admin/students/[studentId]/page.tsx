@@ -23,7 +23,7 @@ import { asService } from "@/lib/db/pg";
 import { qrSvg } from "@/lib/qr";
 import { getFormat, getT } from "@/i18n/server";
 import type { Profile } from "@/lib/types";
-import { cn, formatLKR, initials, isComboChildEnrollment, whatsappLink } from "@/lib/utils";
+import { cn, formatLKR, initials, isComboChildEnrollment, isPackChildEnrollment, whatsappLink } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, Badge, buttonVariants, Table, EmptyState } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
 import { WhatsAppIcon } from "@/components/brand-icons";
@@ -419,7 +419,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
                         )}
                       </td>
                       <td className="whitespace-nowrap font-mono text-xs font-semibold">
-                        {isComboChildEnrollment(e) ? tc("classTypes.Combo") : e.amount !== null ? formatLKR(e.amount) : e.class_fee ? formatLKR(e.class_fee) : tc("dash")}
+                        {isPackChildEnrollment(e) ? <Badge variant="info">Study Pack</Badge> : isComboChildEnrollment(e) ? tc("classTypes.Combo") : e.amount !== null ? formatLKR(e.amount) : e.class_fee ? formatLKR(e.class_fee) : tc("dash")}
                       </td>
                       <td className="text-xs">
                         {slipUrl ? (

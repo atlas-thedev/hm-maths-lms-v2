@@ -95,6 +95,53 @@ export async function createOrderAction(_p: ActionState, fd: FormData): Promise<
   return { ok: true, message: t("orderPlaced") };
 }
 
+export async function submitPackOrderAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db, user } = await requireUser();
+  const t = await getT("errors.student");
+  const packId = String(fd.get("pack_id") ?? "").trim();
+  const slip = String(fd.get("slip_url") ?? "").trim();
+  const bankRef = String(fd.get("bank_ref") ?? "").trim().slice(0, 80) || null;
+  const notes = String(fd.get("notes") ?? "").trim().slice(0, 200) || null;
+
+  if (!slip.startsWith(`${user.id}/`)) return { error: t("slipFirst") };
+
+  const { data: pack } = await db.from("study_packs").select("id, is_active, sale_ends_at").eq("id", packId).maybeSingle();
+  if (!pack || !pack.is_active || (pack.sale_ends_at && new Date(pack.sale_ends_at as string).getTime() <= Date.now())) {
+    return { error: t("packUnavailable") };
+  }
+
+  const { data: pending } = await db.from("pack_orders").select("id")
+    .eq("student_id", user.id).eq("pack_id", packId).eq("status", "pending").limit(1);
+  if (pending?.length) return { error: t("packPendingExists") };
+
+  const { error } = await db.from("pack_orders").insert({
+    student_id: user.id,
+    pack_id: packId,
+    slip_url: slip,
+    bank_ref: bankRef,
+    admin_note: notes,
+  });
+  if (error) return { error: t("slipFailed") };
+
+  revalidatePath("/dashboard", "layout");
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: t("packSubmitted") };
+}
+
+export async function withdrawPackOrderAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db, user } = await requireUser();
+  const t = await getT("errors.student");
+  const id = String(fd.get("id") ?? "").trim();
+  const { data, error } = await db.from("pack_orders").delete()
+    .eq("id", id).eq("student_id", user.id).eq("status", "pending").select("slip_url");
+  if (error || !data?.length) return { error: t("withdrawFailed") };
+  const slip = data[0].slip_url as string | null;
+  if (slip?.startsWith(`${user.id}/`)) await createAdminClient().storage.from("bank-slips").remove([slip]);
+  revalidatePath("/dashboard", "layout");
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: t("withdrawn") };
+}
+
 const optionalMobile = z.string().trim().max(20).optional().default("")
   .transform((v) => (v ? normalizeMobile(v) : ""))
   .refine((v) => v !== null, "mobile");
