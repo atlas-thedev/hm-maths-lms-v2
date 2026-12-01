@@ -105,51 +105,73 @@ export function LibraryBrowser({
         </div>
 
         {/* Search + dropdown filters */}
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[1fr_145px_155px_155px_auto]">
-          <div className="relative">
+        <div className="mt-4 flex flex-col gap-2.5 lg:flex-row lg:items-center">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("searchPh")}
               aria-label={t("searchLabel")}
-              className="h-10 bg-white pl-10 text-sm"
+              className="h-11 bg-white pl-10 text-sm"
             />
           </div>
 
-          <Select value={year} onChange={(e) => setYear(e.target.value)} aria-label={t("year")} className="h-10 bg-white text-sm">
-            <option value="">{t("allYears")}</option>
-            {years.map((y) => <option key={y} value={y}>{y}</option>)}
-          </Select>
-
-          <Select value={medium} onChange={(e) => setMedium(e.target.value as "" | PublicPaperMedium)} aria-label={t("medium")} className="h-10 bg-white text-sm">
-            <option value="">{t("allMediums")}</option>
-            <option value="si">{t("mediums.si")}</option>
-            <option value="en">{t("mediums.en")}</option>
-            <option value="ta">{t("mediums.ta")}</option>
-          </Select>
-
-          {isTermCat ? (
-            <Select value={term} onChange={(e) => setTerm(e.target.value)} aria-label={t("term")} className="h-10 bg-white text-sm">
-              <option value="">{t("allTerms")}</option>
-              <option value="1">{t("terms.1")}</option>
-              <option value="2">{t("terms.2")}</option>
-              <option value="3">{t("terms.3")}</option>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:flex lg:shrink-0 lg:items-center">
+            <Select
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+              aria-label={t("year")}
+              className="h-11 w-full bg-white text-sm lg:w-auto lg:min-w-[140px]"
+            >
+              <option value="">{t("allYears")}</option>
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
             </Select>
-          ) : (
-            <Select value={part} onChange={(e) => setPart(e.target.value as "" | PublicPaperPart)} aria-label={t("part")} className="h-10 bg-white text-sm">
-              <option value="">{t("allParts")}</option>
-              <option value="paper_1">{t("parts.paper_1")}</option>
-              <option value="paper_2">{t("parts.paper_2")}</option>
-              <option value="full">{t("parts.full")}</option>
-            </Select>
-          )}
 
-          {hasFilters ? (
-            <Button type="button" variant="outline" size="sm" onClick={clearAll} className="h-10 gap-1.5">
-              <RotateCcw className="h-3.5 w-3.5" /> {t("clear")}
-            </Button>
-          ) : null}
+            <Select
+              value={medium}
+              onChange={(e) => setMedium(e.target.value as "" | PublicPaperMedium)}
+              aria-label={t("medium")}
+              className="h-11 w-full bg-white text-sm lg:w-auto lg:min-w-[160px]"
+            >
+              <option value="">{t("allMediums")}</option>
+              <option value="si">{t("mediums.si")}</option>
+              <option value="en">{t("mediums.en")}</option>
+              <option value="ta">{t("mediums.ta")}</option>
+            </Select>
+
+            {isTermCat ? (
+              <Select
+                value={term}
+                onChange={(e) => setTerm(e.target.value)}
+                aria-label={t("term")}
+                className="h-11 w-full bg-white text-sm lg:w-auto lg:min-w-[165px]"
+              >
+                <option value="">{t("allTerms")}</option>
+                <option value="1">{t("terms.1")}</option>
+                <option value="2">{t("terms.2")}</option>
+                <option value="3">{t("terms.3")}</option>
+              </Select>
+            ) : (
+              <Select
+                value={part}
+                onChange={(e) => setPart(e.target.value as "" | PublicPaperPart)}
+                aria-label={t("part")}
+                className="h-11 w-full bg-white text-sm lg:w-auto lg:min-w-[180px]"
+              >
+                <option value="">{t("allParts")}</option>
+                <option value="paper_1">{t("parts.paper_1")}</option>
+                <option value="paper_2">{t("parts.paper_2")}</option>
+                <option value="full">{t("parts.full")}</option>
+              </Select>
+            )}
+
+            {hasFilters ? (
+              <Button type="button" variant="outline" size="sm" onClick={clearAll} className="h-11 shrink-0 gap-1.5">
+                <RotateCcw className="h-3.5 w-3.5" /> {t("clear")}
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
 
