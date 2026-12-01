@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils";
 const LINKS = [["home", "home"], ["process", "process"], ["teacher", "teacher"], ["centers", "centers"], ["classes", "classes"], ["pastPapers", "pastPapers"], ["timetable", "timetable"], ["stories", "stories"], ["gallery", "gallery"], ["results", "results"], ["support", "support"]] as const;
 /** Sections that have a page of their own: the nav goes there instead of scrolling. */
 const PAGE_LINKS: Record<string, string> = { pastPapers: "/past-papers", timetable: "/timetable", gallery: "/gallery", results: "/results" };
-const PRIMARY = LINKS.filter(([key]) => ["home", "teacher", "classes", "pastPapers", "results"].includes(key));
-const MORE = LINKS.filter(([key]) => !["home", "teacher", "classes", "pastPapers", "results"].includes(key));
+const PRIMARY = LINKS.filter(([key]) => ["home", "classes", "pastPapers", "results"].includes(key));
+const MORE = LINKS.filter(([key]) => !["home", "classes", "pastPapers", "results"].includes(key));
 
 /** Floating white pill navbar (cmwithmn-style). */
 export function HomeNav({ account }: { account: "guest" | "student" | "admin" }) {
@@ -58,12 +58,12 @@ export function HomeNav({ account }: { account: "guest" | "student" | "admin" })
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-4">
       <motion.nav initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className={cn("pointer-events-auto mx-auto flex max-w-[1120px] items-center justify-between gap-3 rounded-full border p-1.5 pl-2 shadow-lg transition-colors duration-300",
+        className={cn("pointer-events-auto mx-auto flex max-w-[1160px] items-center justify-between gap-2 rounded-full border p-1.5 pl-2 shadow-lg transition-colors duration-300",
           scrolled ? "border-black/[0.06] bg-white/90 shadow-black/10 backdrop-blur-xl" : "dark-top border-white/10 bg-white/[0.07] text-white shadow-black/10 backdrop-blur-xl")}>
-        <div className="min-w-0 overflow-hidden whitespace-nowrap pl-1"><Logo tone={scrolled ? "auto" : "dark"} /></div>
+        <div className="shrink-0 whitespace-nowrap pl-1"><Logo tone={scrolled ? "auto" : "dark"} /></div>
         <div className="hidden items-center justify-center gap-0.5 lg:flex">
           {PRIMARY.map(([k, id]) => (
-            <Link key={k} href={PAGE_LINKS[id] ?? `/#${id}`} aria-current={active === id ? "page" : undefined} className={cn("relative whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm font-semibold transition-colors", active === id ? "text-ink" : scrolled ? "text-slate-600 hover:bg-black/5 hover:text-ink" : "text-white/75 hover:bg-white/10 hover:text-white")}>
+            <Link key={k} href={PAGE_LINKS[id] ?? `/#${id}`} aria-current={active === id ? "page" : undefined} className={cn("relative whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition-colors", active === id ? "text-ink" : scrolled ? "text-slate-600 hover:bg-black/5 hover:text-ink" : "text-white/75 hover:bg-white/10 hover:text-white")}>
               {active === id && <motion.span layoutId="home-nav" className="absolute inset-0 rounded-full bg-brand-50 ring-1 ring-brand-100" transition={{ type: "spring", stiffness: 380, damping: 30 }} />}
               <span className="relative">{t(k)}</span>
             </Link>

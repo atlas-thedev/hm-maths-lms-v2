@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { BookMarked } from "lucide-react";
 import { PublicShell } from "@/components/landing/public-shell";
 import { asService } from "@/lib/db/pg";
 import { getT } from "@/i18n/server";
@@ -59,10 +58,7 @@ export default async function PastPapersPage({
         <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -left-20 bottom-0 h-72 w-72 rounded-full bg-brand-600/15 blur-3xl" />
         <div className="container relative">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-brand-100 backdrop-blur-md">
-            <BookMarked className="h-3.5 w-3.5" /> {t("badge")}
-          </span>
-          <h1 className="mt-4 max-w-3xl font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+          <h1 className="max-w-3xl font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
             {t("title")}
           </h1>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">

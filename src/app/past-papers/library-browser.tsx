@@ -216,23 +216,24 @@ export function LibraryBrowser({
                   <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600">{p.description}</p>
                 )}
 
-                {/* Extras & stats */}
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  {p.marking_pdf_url && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                      <CheckCircle2 className="h-3 w-3" /> {t("markingBadge")}
-                    </span>
-                  )}
-                  {p.discussion_youtube_url && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
-                      <PlayCircle className="h-3 w-3" /> {t("videoBadge")}
-                    </span>
-                  )}
-                  <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
-                    <Download className="h-3 w-3" /> {p.download_count.toLocaleString()}
-                    {sizeStr ? ` · ${sizeStr}` : ""}
-                  </span>
-                </div>
+                {/* Extras & file size */}
+                {(p.marking_pdf_url || p.discussion_youtube_url || sizeStr) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    {p.marking_pdf_url && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        <CheckCircle2 className="h-3 w-3" /> {t("markingBadge")}
+                      </span>
+                    )}
+                    {p.discussion_youtube_url && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                        <PlayCircle className="h-3 w-3" /> {t("videoBadge")}
+                      </span>
+                    )}
+                    {sizeStr && (
+                      <span className="ml-auto text-[11px] font-medium text-slate-400">{sizeStr}</span>
+                    )}
+                  </div>
+                )}
 
                 {/* Actions */}
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5">
