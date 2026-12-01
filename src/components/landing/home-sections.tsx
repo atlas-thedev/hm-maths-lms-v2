@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView, useScroll, useSpring } from "framer-motion";
-import { ArrowRight, BellRing, BookOpen, Clapperboard, FileText, MapPin, MonitorPlay, Package, Phone, Play, Quote, RefreshCw, Wifi, Youtube } from "lucide-react";
+import { ArrowRight, BellRing, Clapperboard, MapPin, Phone, Play, Quote, Wifi, Youtube } from "lucide-react";
 import { TelegramGlyph, WhatsAppIcon } from "@/components/brand-icons";
 import { useLocale, useSite, useT, useTownKeys } from "@/i18n/client";
 import { ChannelAvatar } from "@/components/channel-avatar";
@@ -157,7 +157,6 @@ export function HomeAbout() {
 
 /* ---------- our process ---------- */
 type Step = { sticker: string; title: string; text: string };
-const PROCESS_ICONS = [BookOpen, RefreshCw, FileText, MonitorPlay, Package] as const;
 
 export function HomeProcess() {
   const t = useT("landing.home.process");
@@ -165,62 +164,60 @@ export function HomeProcess() {
   return (
     <section id="process" className="relative scroll-mt-24 py-14 sm:py-24">
       <div className="container max-w-6xl">
-        <motion.div {...up()} className="mx-auto max-w-2xl text-center">
+        <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">{t("label")}</p>
           <h2 className="mt-2 font-display text-[2rem] font-extrabold leading-[1.14] tracking-tight text-ink sm:text-[2.75rem]">
             {t("title")}
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600">{t("subtitle")}</p>
-        </motion.div>
+        </div>
 
         <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-6">
           {items.map((s, k) => {
-            const Icon = PROCESS_ICONS[k % PROCESS_ICONS.length];
             const num = String(k + 1).padStart(2, "0");
             const isWide = items.length === 5 && k >= 3;
             const isFeatured = items.length === 5 && k === 3;
             return (
-              <motion.article
+              <article
                 key={s.title}
-                {...up(k * 0.06)}
                 className={cn(
-                  "group relative flex flex-col justify-between rounded-2xl border p-6 transition duration-200 hover:-translate-y-0.5",
+                  "group relative flex flex-col justify-between rounded-2xl border p-6 transition-[border-color,box-shadow] duration-200",
                   isWide ? "md:col-span-3 sm:p-7" : "md:col-span-2",
                   isFeatured
                     ? "border-white/10 bg-landing-hero text-white shadow-lift"
-                    : "border-slate-200/80 bg-white text-ink shadow-sm hover:border-primary/35 hover:shadow-md",
+                    : "border-slate-200/80 bg-white text-ink shadow-sm hover:border-primary/40 hover:shadow-md",
                 )}
               >
                 <div className="flex items-start justify-between gap-4">
                   <div
                     className={cn(
-                      "grid h-11 w-11 shrink-0 place-items-center rounded-xl ring-1 transition-transform duration-200 group-hover:scale-105",
+                      "grid h-14 w-14 shrink-0 place-items-center rounded-2xl ring-1",
                       isFeatured
-                        ? "bg-white/10 text-brand-300 ring-white/15"
-                        : "bg-brand-50 text-primary ring-brand-100",
+                        ? "bg-white/10 ring-white/15"
+                        : "bg-brand-50/70 ring-brand-100",
                     )}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Sticker name={s.sticker} size={42} />
                   </div>
                   <span
                     className={cn(
                       "font-display text-2xl font-black leading-none tracking-tight tabular-nums",
-                      isFeatured ? "text-white/20" : "text-slate-200 transition-colors group-hover:text-primary/30",
+                      isFeatured ? "text-white/20" : "text-slate-200 transition-colors group-hover:text-primary/35",
                     )}
                   >
                     {num}
                   </span>
                 </div>
 
-                <div className="mt-6">
+                <div className="mt-5">
                   <h3 className={cn("font-display text-lg font-bold tracking-tight", isFeatured ? "text-white" : "text-ink")}>
                     {s.title}
                   </h3>
-                  <p className={cn("mt-2 text-sm leading-relaxed", isFeatured ? "text-white/80" : "text-slate-600")}>
+                  <p className={cn("mt-2 text-sm leading-relaxed", isFeatured ? "text-white/85" : "text-slate-600")}>
                     {s.text}
                   </p>
                 </div>
-              </motion.article>
+              </article>
             );
           })}
         </div>
@@ -235,28 +232,31 @@ export function HomeTeacher({ photo, isReal, photos = [] }: { photo: string; isR
   const t = useT("landing.home.teacher");
   return (
     <section id="teacher" className="relative scroll-mt-24 overflow-x-clip py-12 sm:py-20">
-      <Glow className="-left-32 top-1/2 h-96 w-96 -translate-y-1/2 bg-warning/45" />
       <div className="container relative grid items-center gap-12 lg:grid-cols-2">
-        <motion.div {...up()}>
-          <Kicker>{t("label")}</Kicker>
-          <h2 className="mt-2 flex items-center gap-3 font-display text-[2rem] font-bold tracking-tight text-ink sm:text-[2.6rem]">{t("title")} <Sticker name="teacher" size={52} /></h2>
-          <Quote className="mt-6 h-8 w-8 rotate-180 fill-ink text-ink" />
-          <p className="mt-3 text-[15px] leading-[1.9] text-slate-600">{t("text")}</p>
-          <div className="mt-3 flex justify-end"><Quote className="h-8 w-8 fill-slate-300 text-slate-300" /></div>
-          <p className="mt-2 font-display text-lg font-bold text-ink">{t("name")}</p>
-          <p className="text-sm text-slate-600">{t("role")}</p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <a href={SITE.social.youtube} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-destructive px-4 py-2 text-xs font-semibold text-white shadow-md shadow-destructive/20 transition hover:-translate-y-0.5"><Youtube className="h-4 w-4" />YouTube</a>
-            {SITE.social.facebook ? <a href={SITE.social.facebook} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-facebook px-4 py-2 text-xs font-semibold text-white shadow-md shadow-info/20 transition hover:-translate-y-0.5">Facebook</a> : null}
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">{t("label")}</p>
+          <h2 className="mt-2 flex items-center gap-3 font-display text-[2rem] font-extrabold tracking-tight text-ink sm:text-[2.6rem]">{t("title")} <Sticker name="teacher" size={50} /></h2>
+          <div className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-7">
+            <Quote className="h-6 w-6 rotate-180 fill-primary/20 text-primary" />
+            <p className="mt-3 text-[16px] leading-[1.95] text-slate-800">{t("text")}</p>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
+              <div>
+                <p className="font-display text-lg font-bold text-ink">{t("name")}</p>
+                <p className="text-sm font-medium text-slate-600">{t("role")}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a href={SITE.social.youtube} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-destructive px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:opacity-90"><Youtube className="h-4 w-4" />YouTube</a>
+                {SITE.social.facebook ? <a href={SITE.social.facebook} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-facebook px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:opacity-90">Facebook</a> : null}
+              </div>
+            </div>
           </div>
-        </motion.div>
-        <motion.div {...up(0.1)} className="relative mx-auto w-full max-w-md">
-          <div className="absolute inset-x-6 bottom-0 top-10 rounded-[3rem] bg-gradient-to-b from-brand-200/70 to-warning/40 blur-2xl" />
-          <div className="relative overflow-hidden rounded-[2.5rem] shadow-[0_30px_80px_-30px_rgba(20,14,10,.5)] [mask-image:linear-gradient(to_bottom,black_80%,transparent)]">
+        </div>
+        <div className="relative mx-auto w-full max-w-md">
+          <div className="relative overflow-hidden rounded-[2.25rem] border border-slate-200/80 bg-white shadow-lift">
             <TeacherPhoto photos={photos} fallback={photo} fallbackIsReal={isReal} alt={t("name")} />
           </div>
-          <div className="absolute -bottom-3 -left-4"><Sticker name="partyface" size={72} /></div>
-        </motion.div>
+          <div className="absolute -bottom-3 -left-4"><Sticker name="partyface" size={68} /></div>
+        </div>
       </div>
     </section>
   );
