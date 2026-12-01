@@ -822,3 +822,152 @@ export async function reviewPackOrderAction(_p: ActionState, fd: FormData): Prom
   revalidatePath("/dashboard", "layout");
   return { ok: true, message: await m(status === "approved" ? "studyPack.orderApproved" : "rejected") };
 }
+
+// ──────────────────── Public Past Papers Library ─────────────────────
+const PUBLIC_PAPER_PDF_RE = /^\/api\/storage\/public\/public-papers\/([A-Za-z0-9_/-]+\.pdf)$/i;
+const PUBLIC_PAPER_CATS = ["past_paper", "model_paper", "school_term", "provincial_term"] as const;
+const PUBLIC_PAPER_PARTS = ["paper_1", "paper_2", "full", "other"] as const;
+const PUBLIC_PAPER_MEDIUMS = ["si", "en", "ta"] as const;
+const PUBLIC_PAPER_GRADES = ["12", "13", "al"] as const;
+
+function slugifyPaper(parts: (string | number | null | undefined)[]): string {
+  const base = parts
+    .filter((v) => v !== null && v !== undefined && String(v).trim() !== "")
+    .map((v) => String(v))
+    .join(" ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 110);
+  return base.length >= 3 ? base : `paper-${Date.now().toString(36)}`;
+}
+
+async function pdfSizeBytes(publicUrl: string): Promise<number | null> {
+  const match = publicUrl.match(PUBLIC_PAPER_PDF_RE);
+  if (!match) return null;
+  const { safeObjectPath } = await import("@/lib/db/storage");
+  const { stat } = await import("node:fs/promises");
+  const full = safeObjectPath("public-papers", match[1]);
+  if (!full) return null;
+  try {
+    return (await stat(full)).size;
+  } catch {
+    return null;
+  }
+}
+
+export async function savePublicPaperAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db, profile } = await requireAdmin();
+  const id = optStr(fd, "id");
+  if (id && !UUID_RE.test(id)) return { error: await m("publicPaper.invalid") };
+
+  const title = str(fd, "title");
+  if (title.length < 3 || title.length > 200) return { error: await m("publicPaper.title") };
+
+  const category = str(fd, "category");
+  if (!(PUBLIC_PAPER_CATS as readonly string[]).includes(category)) return { error: await m("publicPaper.category") };
+
+  const year = optInt(fd, "year");
+  if (!year || year < 2000 || year > 2040) return { error: await m("publicPaper.year") };
+
+  const paper_part = str(fd, "paper_part") || "full";
+  if (!(PUBLIC_PAPER_PARTS as readonly string[]).includes(paper_part)) return { error: await m("publicPaper.invalid") };
+
+  const medium = str(fd, "medium") || "si";
+  if (!(PUBLIC_PAPER_MEDIUMS as readonly string[]).includes(medium)) return { error: await m("publicPaper.invalid") };
+
+  const rawGrade = optStr(fd, "grade");
+  const grade = rawGrade && (PUBLIC_PAPER_GRADES as readonly string[]).includes(rawGrade) ? rawGrade : null;
+
+  const rawTerm = optInt(fd, "term");
+  const term = rawTerm && rawTerm >= 1 && rawTerm <= 3 ? rawTerm : null;
+
+  const source_name = optStr(fd, "source_name")?.slice(0, 120) ?? null;
+  const description = optStr(fd, "description")?.slice(0, 2000) ?? null;
+
+  const paper_pdf_url = str(fd, "paper_pdf_url");
+  if (!PUBLIC_PAPER_PDF_RE.test(paper_pdf_url)) return { error: await m("publicPaper.pdfRequired") };
+
+  const marking_pdf_url = optStr(fd, "marking_pdf_url");
+  if (marking_pdf_url && !PUBLIC_PAPER_PDF_RE.test(marking_pdf_url)) return { error: await m("publicPaper.invalidPdf") };
+
+  const discussion_youtube_url = optStr(fd, "discussion_youtube_url");
+  if (discussion_youtube_url && !youtubeId(discussion_youtube_url)) return { error: await m("youtube") };
+
+  const file_size_bytes = await pdfSizeBytes(paper_pdf_url);
+
+  const row = {
+    title,
+    description,
+    category,
+    year,
+    grade,
+    term: category === "school_term" || category === "provincial_term" ? term : null,
+    paper_part,
+    medium,
+    source_name,
+    paper_pdf_url,
+    marking_pdf_url,
+    discussion_youtube_url,
+    file_size_bytes,
+    is_published: id ? bool(fd, "is_published") : true,
+  };
+
+  let paperId = id;
+  if (id) {
+    const { error } = await db.from("public_papers").update(row).eq("id", id);
+    if (error) return fail(error, await m("fail.savePublicPaper"));
+  } else {
+    const baseSlug = slugifyPaper([year, source_name, title, paper_part, medium]);
+    let slug = baseSlug;
+    const { data: exists } = await db.from("public_papers").select("id").eq("slug", slug).maybeSingle();
+    if (exists) slug = `${baseSlug.slice(0, 128)}-${randomInt(1000, 9999)}`;
+    const { data, error } = await db.from("public_papers").insert({ ...row, slug, created_by: profile.id }).select("id").single();
+    if (error || !data) return fail(error, await m("fail.savePublicPaper"));
+    paperId = data.id as string;
+  }
+
+  const { recordAuditLog } = await import("@/lib/settings");
+  await recordAuditLog({
+    actorId: profile.id, actorName: profile.full_name, actorRole: profile.role,
+    category: "settings", action: id ? "public_paper_update" : "public_paper_create", targetId: paperId,
+    summary: `${id ? "Updated" : "Uploaded"} public paper "${title}" (${year}, ${category})`,
+  });
+
+  revalidatePath("/admin/past-papers");
+  revalidatePath("/past-papers", "layout");
+  revalidatePath("/sitemap.xml");
+  return { ok: true, message: await m(id ? "publicPaper.updated" : "publicPaper.created") };
+}
+
+export async function updatePublicPaperAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db, profile } = await requireAdmin();
+  const id = str(fd, "id");
+  const op = str(fd, "op");
+  if (!UUID_RE.test(id) || !["publish", "hide", "delete"].includes(op)) return { error: await m("publicPaper.invalid") };
+
+  if (op === "delete") {
+    const { data: existing } = await db.from("public_papers").select("paper_pdf_url, marking_pdf_url").eq("id", id).maybeSingle();
+    const { error } = await db.from("public_papers").delete().eq("id", id);
+    if (error) return fail(error, await m("fail.savePublicPaper"));
+    const toRemove = [existing?.paper_pdf_url, existing?.marking_pdf_url]
+      .map((u) => (typeof u === "string" ? u.match(PUBLIC_PAPER_PDF_RE)?.[1] : null))
+      .filter((p): p is string => Boolean(p));
+    if (toRemove.length) await db.storage.from("public-papers").remove(toRemove);
+  } else {
+    const { error } = await db.from("public_papers").update({ is_published: op === "publish" }).eq("id", id);
+    if (error) return fail(error, await m("fail.savePublicPaper"));
+  }
+
+  const { recordAuditLog } = await import("@/lib/settings");
+  await recordAuditLog({
+    actorId: profile.id, actorName: profile.full_name, actorRole: profile.role,
+    category: "settings", action: `public_paper_${op}`, targetId: id,
+    summary: `Public paper: ${op}`,
+  });
+
+  revalidatePath("/admin/past-papers");
+  revalidatePath("/past-papers", "layout");
+  revalidatePath("/sitemap.xml");
+  return { ok: true, message: await m(`publicPaper.${op === "delete" ? "deleted" : op === "publish" ? "published" : "hidden"}`) };
+}

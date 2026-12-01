@@ -13,6 +13,7 @@
     "owner": "Owner Console",
     "ownerRole": "Owner · Chief Admin",
     "papers": "Papers & marks",
+    "pastPapers": "Past Papers Library",
     "timetable": "Timetable & calendar",
     "events": "Events",
     "attendance": "Attendance & QR Scanner",
@@ -718,7 +719,79 @@
     "activity": "Activity log",
     "landing": "Landing page",
     "gallery": "Gallery",
-    "post-studio": "Post Studio"
+    "post-studio": "Post Studio",
+    "past-papers": "Past Papers Library"
+  },
+  "pastPapers": {
+    "title": "Public Past Papers & Term Tests Library",
+    "subtitle": "Upload A/L past papers, model papers, school term tests, provincial papers & marking schemes — free for anyone without login.",
+    "viewPublicPage": "View public library",
+    "uploadTitle": "Upload a Paper",
+    "uploadHint": "PDF files up to 25 MB. Published papers appear immediately on /past-papers and in Google Search.",
+    "category": "Category",
+    "categories": {
+      "past_paper": "A/L Past Paper",
+      "model_paper": "Model Paper",
+      "school_term": "School Term Test",
+      "provincial_term": "Provincial Paper"
+    },
+    "paperTitle": "Paper title",
+    "titlePh": "e.g. 2024 A/L Combined Maths Part I",
+    "year": "Year",
+    "medium": "Medium",
+    "mediums": {
+      "si": "Sinhala",
+      "en": "English",
+      "ta": "Tamil"
+    },
+    "part": "Paper part",
+    "parts": {
+      "full": "Full Paper",
+      "paper_1": "Part I (Pure)",
+      "paper_2": "Part II (Applied)",
+      "other": "Other"
+    },
+    "grade": "Grade",
+    "grades": {
+      "12": "Grade 12",
+      "13": "Grade 13",
+      "al": "A/L"
+    },
+    "term": "Term",
+    "terms": {
+      "1": "1st Term",
+      "2": "2nd Term",
+      "3": "3rd Term"
+    },
+    "source": "School / Province / Source",
+    "sourcePh": "e.g. Royal College / Western Province / Dept. of Examinations",
+    "sourceHint": "Shown clearly as attribution on the public page.",
+    "paperPdf": "Paper PDF (required)",
+    "uploadPaperPdf": "Upload Paper PDF",
+    "markingPdf": "Marking Scheme PDF (optional)",
+    "uploadMarkingPdf": "Upload Marking Scheme PDF",
+    "extras": "YouTube discussion & notes (optional)",
+    "youtube": "YouTube discussion link",
+    "description": "Short note (optional)",
+    "descPh": "Any syllabus note or topics covered…",
+    "publishedLabel": "Published (visible to everyone)",
+    "upload": "Upload & Publish",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "all": "All",
+    "searchPh": "Search title, school, year…",
+    "published": "Live",
+    "hidden": "Hidden",
+    "hasMarking": "Marking Scheme",
+    "hasVideo": "Video Discussion",
+    "openPublic": "Open page",
+    "edit": "Edit",
+    "hide": "Hide",
+    "publish": "Publish",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this paper and its uploaded PDF files? This cannot be undone.",
+    "empty": "No public papers uploaded yet",
+    "emptyHint": "Upload your first A/L past paper, model paper or school term test on the left."
   },
   "papers": {
     "title": "Papers & marks",

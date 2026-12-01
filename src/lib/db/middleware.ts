@@ -24,7 +24,7 @@ function csp(nonce: string) {
     "img-src 'self' data: blob: https://i.ytimg.com https://img.youtube.com",
     "font-src 'self' data:",
     "connect-src 'self'",
-    "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+    "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
     "media-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

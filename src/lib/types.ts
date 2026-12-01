@@ -246,4 +246,32 @@ export interface PackOrder {
   created_at: string;
 }
 
+export type PublicPaperCategory = "past_paper" | "model_paper" | "school_term" | "provincial_term";
+export type PublicPaperPart = "paper_1" | "paper_2" | "full" | "other";
+export type PublicPaperMedium = "si" | "en" | "ta";
+
+export interface PublicPaper {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  category: PublicPaperCategory;
+  subject: string;
+  year: number;
+  grade: "12" | "13" | "al" | null;
+  term: number | null;
+  paper_part: PublicPaperPart;
+  medium: PublicPaperMedium;
+  source_name: string | null;
+  paper_pdf_url: string;
+  marking_pdf_url: string | null;
+  discussion_youtube_url: string | null;
+  file_size_bytes: number | null;
+  download_count: number;
+  is_published: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type ActionState = { ok?: boolean; error?: string; message?: string; fieldErrors?: Record<string, string>; data?: Record<string, string> } | null;

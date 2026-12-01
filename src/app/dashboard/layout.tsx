@@ -19,6 +19,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { label: tg("learn"), items: [
       { href: "/dashboard", label: t("dashboard"), tab: tt("dashboard"), icon: "dashboard", exact: true },
       { href: "/dashboard/classes", label: t("classes"), tab: tt("classes"), icon: "classes" },
+      { href: "/past-papers", label: t("pastPapers"), icon: "papers" },
       { href: "/dashboard/timetable", label: t("timetable"), icon: "timetable" },
       { href: "/dashboard/events", label: t("events"), icon: "events" },
     ] },

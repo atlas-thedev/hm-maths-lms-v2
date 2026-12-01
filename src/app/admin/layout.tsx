@@ -33,6 +33,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     ] },
     { label: tg("assess"), items: [
       { href: "/admin/papers", label: t("papers"), icon: "papers" },
+      { href: "/admin/past-papers", label: t("pastPapers"), icon: "classes" },
       { href: "/admin/exams", label: t("exams"), icon: "exams" },
     ] },
     { label: tg("engage"), items: [

@@ -986,6 +986,34 @@ await db.exec(sql41); await db.exec(sql41); // idempotent re-run
   assert.equal((await as(S1, () => q(`select count(*)::int as n from public.lessons where class_id=$1`, [c2.id])))[0].n, 0);
   assert.equal((await q(`select count(*)::int as n from public.enrollments where student_id=$1 and class_id=$2 and month='2027-01' and status='approved'`, [S1, c1.id]))[0].n, 1, "independently paid month preserved on pack rejection");
   console.log("✓ 0042: Study Packs lock price, unlock classes × months + past recordings on approve, avoid double-counting, and roll back cleanly on reject");
+
+  // ---- 0043: Public Past Papers, Model Papers & Term Tests Library
+  const sql43 = readFileSync(new URL("../db/migrations/0043_public_papers_library.sql", import.meta.url), "utf8");
+  await db.exec(sql43); await db.exec(sql43); // idempotent re-run
+
+  // Student blocked from inserting or uploading to public-papers
+  await fails(as(S1, () => q(`insert into public.public_papers (slug, title, category, year, paper_pdf_url) values ('hack-paper','Hack','past_paper',2024,'/api/storage/public/public-papers/a.pdf')`)), "student publishing public paper");
+  await fails(as(S1, () => q(`insert into storage.objects (bucket_id, name) values ('public-papers', '2024/bad.pdf')`)), "student uploading to public-papers bucket");
+
+  // Regular STAFF admin can upload PDF and create published + draft papers
+  await as(STAFF, () => q(`insert into storage.objects (bucket_id, name) values ('public-papers', '2024/al-part1.pdf')`));
+  const [pp1] = await as(STAFF, () => q(
+    `insert into public.public_papers (slug, title, category, year, paper_part, medium, source_name, paper_pdf_url, is_published, created_by)
+     values ('2024-al-combined-maths-part-1-si', '2024 A/L Combined Maths Part I', 'past_paper', 2024, 'paper_1', 'si', 'Department of Examinations', '/api/storage/public/public-papers/2024/al-part1.pdf', true, $1) returning id`,
+    [STAFF],
+  ));
+  await as(STAFF, () => q(
+    `insert into public.public_papers (slug, title, category, year, term, grade, medium, source_name, paper_pdf_url, is_published, created_by)
+     values ('2025-royal-term3-draft', 'Royal College 2025 3rd Term (Draft)', 'school_term', 2025, 3, '13', 'si', 'Royal College', '/api/storage/public/public-papers/2025/royal.pdf', false, $1)`,
+    [STAFF],
+  ));
+
+  // Anonymous visitors see ONLY published papers, can increment download count, cannot edit
+  assert.deepEqual((await as(null, () => q(`select slug from public.public_papers`))).map((r) => r.slug), ["2024-al-combined-maths-part-1-si"]);
+  assert.equal((await as(STAFF, () => q(`select count(*)::int as n from public.public_papers`)))[0].n, 2);
+  await as(null, () => q(`select public.increment_public_paper_download($1)`, [pp1.id]));
+  assert.equal((await as(null, () => q(`select download_count from public.public_papers where id=$1`, [pp1.id])))[0].download_count, 1);
+  console.log("✓ 0043: public papers library readable without login, drafts private, download counter works, regular admins manage & upload");
 }
 
 console.log("\nALL SQL TESTS PASSED");

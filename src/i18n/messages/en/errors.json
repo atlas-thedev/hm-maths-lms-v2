@@ -174,7 +174,8 @@
       "deleteUser": "Could not delete the account.",
       "gallery": "Could not save the gallery",
       "saveRecordingUnlock": "Could not save past-recordings rule",
-      "saveStudyPack": "Could not save study pack"
+      "saveStudyPack": "Could not save study pack",
+      "savePublicPaper": "Could not save paper"
     },
     "granted": "Access granted to {name}.",
     "grantedUntil": "Access granted to {name} until {date}.",
@@ -251,6 +252,19 @@
       "deleted": "Study pack deleted.",
       "hasOrders": "Students have already ordered this pack — hide it instead of deleting.",
       "orderApproved": "Study pack approved! All included classes & months are unlocked."
+    },
+    "publicPaper": {
+      "invalid": "Invalid paper request.",
+      "title": "Enter a paper title (3–200 characters).",
+      "category": "Choose a valid paper category.",
+      "year": "Choose a valid year.",
+      "pdfRequired": "Upload the Paper PDF first.",
+      "invalidPdf": "Upload a valid PDF file.",
+      "created": "Paper uploaded and published!",
+      "updated": "Paper updated.",
+      "published": "Paper is now live on /past-papers.",
+      "hidden": "Paper hidden from the public library.",
+      "deleted": "Paper deleted."
     }
   },
   "papers": {
