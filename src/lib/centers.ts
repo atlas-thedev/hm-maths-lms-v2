@@ -20,7 +20,6 @@ export const DEFAULT_CENTERS: Center[] = [
   { key: "Horana", en: "Horana", si: "හොරණ", venueEn: "Widula", venueSi: "විදුල", lat: 6.7159, lon: 80.0622 },
   { key: "Mathugama", en: "Mathugama", si: "මතුගම", venueEn: "Panola", venueSi: "පැනෝලා", lat: 6.5222, lon: 80.1136 },
   { key: "Kalutara", en: "Kalutara", si: "කළුතර", venueEn: "Rasanya", venueSi: "රසන්යා", lat: 6.5854, lon: 79.9607 },
-  { key: "Nugegoda", en: "Nugegoda", si: "නුගේගොඩ", venueEn: "", venueSi: "", lat: 6.8649, lon: 79.8997 },
 ];
 
 const clean = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0, max) : "");

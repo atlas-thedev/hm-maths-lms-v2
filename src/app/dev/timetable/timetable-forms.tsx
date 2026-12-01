@@ -307,7 +307,7 @@ export function TimetableManagerForm({
                         </Field>
                         <Field label="Linked Store Class (optional)" htmlFor={`tt-cl-${r.uid}`}>
                           <Select id={`tt-cl-${r.uid}`} value={r.class_id ?? ""} onChange={(e) => patch(r.uid, { class_id: e.target.value || null })}>
-                            <option value="">— Register Free / WhatsApp CTA —</option>
+                            <option value="">Register Free / WhatsApp CTA</option>
                             {classes.map((c) => <option key={c.id} value={c.id}>{c.target_year ? `${c.target_year} · ` : ""}{c.title}</option>)}
                           </Select>
                         </Field>
@@ -318,7 +318,7 @@ export function TimetableManagerForm({
                           <Input id={`tt-ti-${r.uid}`} value={r.title} onChange={(e) => patch(r.uid, { title: e.target.value })} maxLength={140} />
                         </Field>
                         <Field label="Fee / Offer Label" htmlFor={`tt-fe-${r.uid}`}>
-                          <Input id={`tt-fe-${r.uid}`} value={r.fee_label} onChange={(e) => patch(r.uid, { fee_label: e.target.value })} placeholder="පළමු දින නොමිලේ / LKR 3,500" maxLength={100} />
+                          <Input id={`tt-fe-${r.uid}`} value={r.fee_label} onChange={(e) => patch(r.uid, { fee_label: e.target.value })} placeholder="LKR 3,500" maxLength={100} />
                         </Field>
                       </div>
 

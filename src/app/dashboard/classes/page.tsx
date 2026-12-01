@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/misc";
 import type { Lesson } from "@/lib/types";
 import { getFormat, getT } from "@/i18n/server";
-import { accessOpen, cn, currentMonth, daysUntil, formatLKR } from "@/lib/utils";
+import { accessOpen, cn, currentMonth, daysUntil, formatLKR, isComboChildEnrollment } from "@/lib/utils";
 
 export async function generateMetadata() {
   return { title: (await getT("portal.nav"))("classes") };
@@ -137,7 +137,7 @@ export default async function MyClassesPage({ searchParams }: { searchParams: Pr
                     )}
                     <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3">
                       <span className="min-w-0">
-                        <span className="block font-display text-sm font-bold">{formatLKR(e.amount ?? cls.fee)}</span>
+                        <span className="block font-display text-sm font-bold">{isComboChildEnrollment(e) ? tc("classTypes.Combo") : formatLKR(e.amount ?? cls.fee)}</span>
                         <span className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
                           {online ? <Laptop className="h-3 w-3 shrink-0" /> : <MapPin className="h-3 w-3 shrink-0" />}
                           {/* Same wording as the banner: an "Online" class is open to physical students too. */}

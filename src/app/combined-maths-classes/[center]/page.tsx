@@ -8,6 +8,7 @@ import { siteGraph } from "@/lib/seo-graph";
 import { absolute, centerKeywords, centerSlug, defaultOgImages, jsonLd, OG_IMAGE_URL, ONLINE_SLUG } from "@/lib/seo";
 import { interpolate } from "@/i18n/translate";
 import { getLocale, getT } from "@/i18n/server";
+import { getPublicTimetable } from "@/lib/timetable";
 import type { ClassRow } from "@/lib/types";
 
 async function resolve(slug: string): Promise<{ center: Center | null; centers: Center[]; online: boolean } | null> {
@@ -39,9 +40,16 @@ export default async function CenterPage({ params }: { params: Promise<{ center:
   const found = await resolve(slug);
   if (!found) notFound();
   const { center, centers, online } = found;
-  const [{ db }, t, brand, locale, site] = await Promise.all([getSession(), getT("landing.seo"), getBrand(), getLocale(), getSiteData()]);
-  const { data } = await db.from("classes").select("*").eq("is_active", true).eq("town", center ? center.key : "Online").order("target_year").order("title");
+  const [{ db }, t, brand, locale, site, allTimetable] = await Promise.all([getSession(), getT("landing.seo"), getBrand(), getLocale(), getSiteData(), getPublicTimetable()]);
+  const targetKey = center ? center.key : "Online";
+  const { data } = await db.from("classes").select("*").eq("is_active", true).eq("town", targetKey).order("target_year").order("title");
   const classes = (data ?? []) as ClassRow[];
+  const timetable = allTimetable
+    .map((entry) => ({
+      ...entry,
+      slots: entry.slots.filter((s) => s.center_key.toLowerCase() === targetKey.toLowerCase()),
+    }))
+    .filter((entry) => entry.slots.length > 0);
 
   const town = center ? centerLabel(center, locale) : "";
   const venue = center ? centerVenue(center, locale) : "";
@@ -49,10 +57,19 @@ export default async function CenterPage({ params }: { params: Promise<{ center:
   const title = center ? t("centerTitle", vars) : t("onlineTitle");
   const description = center ? t("centerDesc", vars) : t("onlineDesc");
   const url = absolute(`/combined-maths-classes/${slug}`);
+  const schemaClasses = classes.length
+    ? classes.map((c) => ({ id: c.id, title: c.title, description: c.description, fee: Number(c.fee), isFree: c.is_free }))
+    : timetable.map((e) => ({
+        id: e.class_id ?? e.id,
+        title: `${e.title}${e.slots[0]?.hall_name ? ` — ${e.slots[0].hall_name}` : ""}`,
+        description: `${e.batch_year} A/L ${e.class_type} Combined Maths class in ${center ? town : "Online"}${e.slots[0]?.hall_name ? ` (${e.slots[0].hall_name})` : ""} — ${e.slots.map((s) => `${s.day_label} ${s.time_label}`).join(", ")}.`,
+        fee: Number((e.fee_label || "").replace(/[^\d.]/g, "")) || 0,
+        isFree: false,
+      }));
   const graph = siteGraph({
     brand, centers, site, description,
     faq: (t.raw<{ q: string; a: string }[]>("faq") ?? []).map((f) => ({ q: interpolate(f.q, vars), a: interpolate(f.a, vars) })),
-    classes: classes.map((c) => ({ id: c.id, title: c.title, description: c.description, fee: Number(c.fee), isFree: c.is_free })),
+    classes: schemaClasses,
     extra: [
       { "@type": "WebPage", name: title, url, description, isPartOf: { "@id": `${absolute("/")}#website` }, about: { "@id": `${absolute("/")}#org` }, inLanguage: locale === "si" ? "si-LK" : "en" },
       { "@type": "BreadcrumbList", itemListElement: [
@@ -65,7 +82,7 @@ export default async function CenterPage({ params }: { params: Promise<{ center:
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({ "@context": "https://schema.org", "@graph": graph }) }} />
-      <CenterPageBody center={center} centers={centers} classes={classes} online={online} />
+      <CenterPageBody center={center} centers={centers} classes={classes} timetable={timetable} online={online} />
     </>
   );
 }

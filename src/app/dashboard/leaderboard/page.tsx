@@ -1,4 +1,4 @@
-import { Award, CalendarRange, Flame, MapPin, Trophy, Users } from "lucide-react";
+import { Award, CalendarRange, Flame, Globe, MapPin, Trophy, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/lib/auth";
 import { PageHeader, StatCard, cardVariants } from "@/components/ui";
@@ -8,7 +8,7 @@ import { RankTile } from "@/components/portal/progress-widgets";
 import { AL_YEARS } from "@/lib/constants";
 import { townKeys } from "@/lib/centers";
 import { getCenters } from "@/lib/settings";
-import { PERIODS, periodRange, scopesOf, scopeTown, type Period } from "@/lib/papers";
+import { PERIODS, periodRange, scopesOf, scopeTown, type PaperMode, type Period } from "@/lib/papers";
 import { getOverallBoard, getPaperStats } from "@/lib/paper-data";
 import { getT } from "@/i18n/server";
 
@@ -16,7 +16,7 @@ export async function generateMetadata() {
   return { title: (await getT("portal.nav"))("leaderboard") };
 }
 
-type SP = { scope?: string; period?: string; batch?: string; type?: string };
+type SP = { scope?: string; period?: string; batch?: string; type?: string; mode?: string };
 
 export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -29,14 +29,15 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const period: Period = (PERIODS as readonly string[]).includes(sp.period ?? "") ? (sp.period as Period) : "month";
   const batch = sp.batch === "all" ? "all" : AL_YEARS.map(String).includes(sp.batch ?? "") ? sp.batch! : profile.al_year ? String(profile.al_year) : "all";
   const type = sp.type === "weekly" ? "weekly" : "all";
+  const mode: PaperMode = sp.mode === "online" ? "online" : "physical";
   const { from, to } = periodRange(period);
   const year = batch === "all" ? null : Number(batch);
   const ptype = type === "weekly" ? "weekly" : null;
 
   const [board, island, local, stats] = await Promise.all([
-    getOverallBoard(db, { town, year, type: ptype, from, to, limit: 100 }),
-    getOverallBoard(db, { town: null, year, type: ptype, from, to, limit: 1000 }),
-    profile.town ? getOverallBoard(db, { town: profile.town, year, type: ptype, from, to, limit: 1000 }) : Promise.resolve([]),
+    getOverallBoard(db, { town, year, type: ptype, from, to, limit: 100, mode }),
+    getOverallBoard(db, { town: null, year, type: ptype, from, to, limit: 1000, mode }),
+    profile.town ? getOverallBoard(db, { town: profile.town, year, type: ptype, from, to, limit: 1000, mode }) : Promise.resolve([]),
     getPaperStats(db),
   ]);
   const meIsland = island.find((r) => r.is_me);
@@ -44,11 +45,12 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
   const href = (patch: Partial<SP>) => {
     const q = new URLSearchParams();
-    const next = { scope, period, batch, type, ...patch };
+    const next = { scope, period, batch, type, mode, ...patch };
     if (next.scope !== "island") q.set("scope", next.scope!);
     if (next.period !== "month") q.set("period", next.period!);
     q.set("batch", next.batch!);
     if (next.type !== "all") q.set("type", next.type!);
+    if (next.mode !== "physical") q.set("mode", next.mode!);
     return `/dashboard/leaderboard?${q.toString()}`;
   };
   const rows: BoardRow[] = board.map((r, i) => ({
@@ -72,6 +74,20 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       </Stagger>
 
       <Reveal className={cn(cardVariants(), "space-y-3 p-4")}>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="flex w-24 items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"><Globe className="h-3.5 w-3.5" /> Category</span>
+          <FilterTabs
+            id="mode"
+            active={mode}
+            items={[
+              { value: "physical", label: "Physical Hall", href: href({ mode: "physical" }) },
+              { value: "online", label: "Online Papers", href: href({ mode: "online" }) },
+            ]}
+          />
+          {mode === "online" && (
+            <span className="text-xs text-muted-foreground">Online paper marks are ranked separately from physical hall papers.</span>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex w-24 items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"><MapPin className="h-3.5 w-3.5" /> {t("filters.scope")}</span>
           <FilterTabs id="scope" active={scope} items={scopesOf(towns).map((s) => ({ value: s, label: s === "island" ? t("island") : tc(`towns.${s}`), href: href({ scope: s }) }))} />

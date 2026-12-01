@@ -73,7 +73,7 @@ insert into public.timetable_entries (
     2029, 'Theory', '2029 A/L Combined Maths - Theory',
     'Panadura', 'සක්යා (Sakya) · පානදුර',
     'සෙනසුරාදා / Saturday', 'පෙ.ව. 8.00 – 11.30',
-    'පළමු දින නොමිලේ', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
+    '', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
     E'• Pure & Applied Maths මුල සිට සරලව\n• සම්පූර්ණ මුද්‍රිත නිබන්ධන (Tutes) පළමු දිනම\n• WhatsApp: 070 3399 339',
     null, true, true, 10
   ),
@@ -82,7 +82,7 @@ insert into public.timetable_entries (
     2029, 'Theory', '2029 A/L Combined Maths - Theory',
     'Horana', 'විදුල (Vidula) · හොරණ',
     'ඉරිදා / Sunday', 'පෙ.ව. 8.00 – 11.30',
-    'පළමු දින නොමිලේ', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
+    '', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
     E'• මුල සිට සිද්ධාන්ත ආවරණය සහ කෙටි ක්‍රම\n• සතිපතා ප්‍රශ්න පත්‍ර හා ප්‍රගති වාර්තා\n• විමසීම්: 077 2654 198',
     null, true, true, 20
   ),
@@ -91,7 +91,7 @@ insert into public.timetable_entries (
     2029, 'Theory', '2029 A/L Combined Maths - Theory',
     'Kalutara', 'රසන්යා (Rasanya) · කළුතර',
     'සිකුරාදා / Friday', 'ප.ව. 2.30 – 5.30',
-    'පළමු දින නොමිලේ', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
+    '', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
     E'• සිද්ධාන්ත, නිබන්ධන සහ පුහුණු අභ්‍යාස\n• මග හැරුණු පාඩම් HD Recording ලෙස LMS හරහා',
     null, true, true, 30
   ),
@@ -100,7 +100,7 @@ insert into public.timetable_entries (
     2029, 'Theory', '2029 A/L Combined Maths - Theory',
     'Mathugama', 'පැනෝලා (Panola) · මතුගම',
     'බදාදා / Wednesday', 'ප.ව. 2.30 – 5.30',
-    'පළමු දින නොමිලේ', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
+    '', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
     E'• මුල සිට සරලව Pure & Applied ගණිතය\n• සම්පූර්ණ නිබන්ධන කට්ටලය සමඟින්',
     null, true, true, 40
   ),
@@ -109,7 +109,7 @@ insert into public.timetable_entries (
     2029, 'Theory', '2029 A/L Combined Maths - Theory',
     'Nugegoda', 'රොටරි (Rotary) · නුගේගොඩ',
     'අඟහරුවාදා / Tuesday', 'ප.ව. 2.30 – 5.30',
-    'පළමු දින නොමිලේ', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
+    '', 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
     E'• කොළඹ සහ නුගේගොඩ සිසුන් සඳහා නව Theory පන්තිය\n• සජීවී පන්ති + LMS Recording ප්‍රවේශය',
     null, true, true, 50
   ),
@@ -207,8 +207,3 @@ insert into public.timetable_entries (
     false, true, 230
   )
 on conflict (id) do nothing;
-
--- Ensure existing class descriptions also use මඳුසංක (සඤ්ඤක ඳ)
-update public.classes
-   set description = replace(replace(description, 'මධුසංක', 'මඳුසංක'), 'මදුසංක', 'මඳුසංක')
- where description like '%මධුසංක%' or description like '%මදුසංක%';

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, LifeBuoy, LogIn, LogOut, MessageCircle, RotateCcw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, LifeBuoy, Link2, LogIn, LogOut, MessageCircle, RotateCcw, Send, Trash2, X } from "lucide-react";
 import { useT } from "@/i18n/client";
 import { ChatMessages, Face, request, type Chat } from "@/components/support/shared";
 import { cn } from "@/lib/utils";
@@ -64,6 +64,28 @@ export function SupportInbox({ staffId }: { staffId: string }) {
   }
   function select(id: string | null) { setJoined(false); setSelected(id); setChat(null); setMessage(""); setError(""); }
   const [filter, setFilter] = useState<"all" | "open" | "closed">("all");
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [btnLabel, setBtnLabel] = useState("");
+  const [btnUrl, setBtnUrl] = useState("");
+  const PRESET_BUTTONS = [
+    { label: "Class Store", text: "[Open Class Store](/dashboard/store)" },
+    { label: "My Classes", text: "[Go to My Classes](/dashboard/classes)" },
+    { label: "Payments", text: "[Check Payments](/dashboard/payments)" },
+    { label: "Profile", text: "[Open Profile](/dashboard/profile)" },
+    { label: "Timetable", text: "[View Timetable](/timetable)" },
+  ];
+  function appendToken(token: string) {
+    setMessage((cur) => (cur.trim() ? `${cur.trim()}\n${token}` : token));
+    setLinkOpen(false);
+  }
+  function addCustomButton() {
+    const label = btnLabel.trim().replace(/[\[\]]/g, "");
+    const url = btnUrl.trim();
+    if (!label || !(/^(https?:\/\/\S+|\/(?!\/)\S*)$/i.test(url))) return;
+    appendToken(`[${label}](${url})`);
+    setBtnLabel("");
+    setBtnUrl("");
+  }
   const filtered = items.filter((item) => filter === "all" || item.status === filter);
   const unreadCount = items.filter((i) => i.unread).length;
 
@@ -135,7 +157,36 @@ export function SupportInbox({ staffId }: { staffId: string }) {
             {chat.conversation.status === "open" && <p className="mt-2 text-xs text-muted-foreground">{joined ? t("joined") : t("joinHint")}</p>}
           </div>
           <div className="h-[420px] min-h-0 flex-1 overflow-y-auto bg-muted/25 p-4"><ChatMessages key={chat.conversation.id} chat={chat} staffId={staffId} /></div>
-          <form onSubmit={(e) => { e.preventDefault(); if (message.trim()) void act("send"); }} className="border-t border-border bg-card p-3">{error && <p role="alert" className="mb-2 text-xs text-destructive">{error}</p>}<div className="flex gap-2"><input value={message} onChange={(e) => setMessage(e.target.value)} disabled={!joined || busy || chat.conversation.status !== "open"} maxLength={2000} aria-label={t("message")} placeholder={t("messagePlaceholder")} className="h-11 min-w-0 flex-1 rounded-2xl border border-input bg-background px-4 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60" /><button disabled={!joined || busy || !message.trim() || chat.conversation.status !== "open"} aria-label={t("send")} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand-500 text-white shadow-sm transition hover:bg-brand-400 disabled:opacity-40"><Send className="h-4 w-4" /></button></div></form>
+          <form onSubmit={(e) => { e.preventDefault(); if (message.trim()) void act("send"); }} className="border-t border-border bg-card p-3">
+            {error && <p role="alert" className="mb-2 text-xs text-destructive">{error}</p>}
+            {linkOpen && joined && chat.conversation.status === "open" && (
+              <div className="mb-2.5 space-y-2 rounded-2xl border border-border bg-muted/40 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-foreground">Insert clickable button</span>
+                  <button type="button" onClick={() => setLinkOpen(false)} className="rounded-lg p-1 text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {PRESET_BUTTONS.map((p) => (
+                    <button key={p.label} type="button" onClick={() => appendToken(p.text)} className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-foreground transition hover:border-primary hover:text-primary">
+                      + {p.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+                  <input value={btnLabel} onChange={(e) => setBtnLabel(e.target.value)} placeholder="Button label (e.g. Join Class)" className="h-9 rounded-xl border border-input bg-background px-3 text-xs outline-none focus:border-primary" />
+                  <input value={btnUrl} onChange={(e) => setBtnUrl(e.target.value)} placeholder="https://... or /dashboard/..." className="h-9 rounded-xl border border-input bg-background px-3 font-mono text-xs outline-none focus:border-primary" />
+                  <button type="button" onClick={addCustomButton} disabled={!btnLabel.trim() || !/^(https?:\/\/\S+|\/(?!\/)\S*)$/i.test(btnUrl.trim())} className="h-9 rounded-xl bg-brand-500 px-3 text-xs font-bold text-white transition hover:bg-brand-400 disabled:opacity-40">Add</button>
+                </div>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setLinkOpen((v) => !v)} disabled={!joined || busy || chat.conversation.status !== "open"} title="Insert clickable link button" aria-label="Insert clickable link button" className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-input bg-background text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-40", linkOpen && "border-primary bg-primary/10 text-primary")}>
+                <Link2 className="h-4 w-4" />
+              </button>
+              <input value={message} onChange={(e) => setMessage(e.target.value)} disabled={!joined || busy || chat.conversation.status !== "open"} maxLength={2000} aria-label={t("message")} placeholder={t("messagePlaceholder")} className="h-11 min-w-0 flex-1 rounded-2xl border border-input bg-background px-4 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60" />
+              <button disabled={!joined || busy || !message.trim() || chat.conversation.status !== "open"} aria-label={t("send")} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand-500 text-white shadow-sm transition hover:bg-brand-400 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+            </div>
+          </form>
         </>}
       </div>
     </div>

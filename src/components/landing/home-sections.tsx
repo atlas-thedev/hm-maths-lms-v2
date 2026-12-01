@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, animate, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { animate, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { ArrowRight, BellRing, Check, Clapperboard, MapPin, Phone, Play, Quote, Wifi, Youtube } from "lucide-react";
 import { TelegramGlyph, WhatsAppIcon } from "@/components/brand-icons";
 import { useLocale, useSite, useT, useTownKeys } from "@/i18n/client";
@@ -13,8 +13,8 @@ import { SL_DISTRICTS, SL_VIEWBOX } from "./sl-map-data";
 import { Sticker } from "./sticker";
 import { Magnetic, SplitReveal, TiltCard } from "./motion-kit";
 import { HeroBanner } from "./hero-banner";
-import { HeroIntakeCard, HeroIntakeMobileBar } from "./hero-intake-card";
-import { HeroMobileStage, HeroSilhouettes } from "./hero-silhouettes";
+import { HeroIntakeCard } from "./hero-intake-card";
+import { HeroPortrait, HeroSilhouettes } from "./hero-silhouettes";
 import { TeacherPhoto } from "./teacher-photo";
 import type { HeroPromoSettings } from "@/lib/settings";
 
@@ -84,24 +84,21 @@ export function HomeHero({ account, stats, photo, heroPromo }: { account: "guest
   const fade = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
   const primary = account === "guest" ? { href: "/register", label: t("ctaGuest") } : { href: account === "admin" ? "/admin" : "/dashboard", label: t("ctaGuest") };
   return (
-    <section ref={ref} id="home" className="relative scroll-mt-24 overflow-hidden bg-landing-hero pb-24 pt-24 text-white lg:pb-28 lg:pt-24">
+    <section ref={ref} id="home" className="relative scroll-mt-24 overflow-hidden bg-landing-hero pb-24 pt-20 text-white sm:pt-24 lg:pb-28">
       <HeroSilhouettes progress={scrollYProgress} showLeftSilhouette={!heroPromo.enabled} />
-      <HeroIntakeCard promo={heroPromo} progress={scrollYProgress} />
-      <motion.div style={reduce ? undefined : { y: textY, opacity: fade }} className="container relative z-10 flex flex-col items-center">
-        {/* Channel banner is the hero: its backdrop blends with the backlit silhouette spotlight behind it.
-            The banner is neutral; everything that was red in the art is a brand-coloured mask on top (so it follows the
-            theme) and the year badge is live code. */}
-        <motion.div
-          initial={{ opacity: 0, y: 24, filter: "blur(10px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 1.1, ease }}
-          className="w-full max-w-[1000px] drop-shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
-          <HeroBanner label={t("badge")} photo={photo} />
-        </motion.div>
-        <HeroMobileStage progress={scrollYProgress} />
-        <h1 className="sr-only">{t("line1")} {t("line2")}</h1>
-        <div className="relative z-10 -mt-5 flex w-full max-w-xl flex-col items-center text-center sm:mt-0">
-          <HeroIntakeMobileBar promo={heroPromo} />
+      <motion.div style={reduce ? undefined : { y: textY, opacity: fade }} className="container relative z-10 flex max-w-6xl flex-col items-center gap-5 pt-4 lg:items-start lg:gap-0 lg:pt-14">
+        <div className="w-full lg:w-[48%]"><HeroBanner /></div>
+        {heroPromo.enabled && (
+          <div className="relative z-10 w-full lg:mt-6 lg:w-[48%]">
+            <HeroIntakeCard promo={heroPromo} />
+          </div>
+        )}
+        <div className="w-full lg:pointer-events-none lg:absolute lg:inset-x-0 lg:left-1/2 lg:top-4 lg:w-auto">
+          <HeroPortrait photo={photo} />
+        </div>
+        <div className="relative z-10 flex w-full max-w-xl flex-col items-center text-center lg:mt-3 lg:w-[48%] lg:items-start lg:text-left">
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.8 }} className="mt-4 text-[15px] leading-relaxed text-white/85 drop-shadow-sm">{t("desc")}</motion.p>
-          <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.6, ease }} className="mt-7 flex flex-wrap justify-center gap-3">
+          <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.6, ease }} className="mt-7 flex flex-wrap justify-center gap-3 lg:justify-start">
             <Magnetic strength={0.3}>
               <Link href={primary.href} className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-brand-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-black/30 ring-1 ring-white/20 transition hover:-translate-y-0.5 hover:bg-brand-400">
                 <span aria-hidden className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition duration-700 group-hover:translate-x-full" />
@@ -125,7 +122,7 @@ export function HomeHero({ account, stats, photo, heroPromo }: { account: "guest
               </motion.div>
             ))}
           </motion.dl>
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.3 }} className="mt-5 flex flex-wrap items-center justify-center gap-2">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.3 }} className="mt-5 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
             <span className="inline-flex items-center gap-2 rounded-2xl bg-white/95 py-1.5 pl-1.5 pr-3 text-xs font-semibold text-ink shadow-xl">
               <Sticker name="teacher" size={32} />{t("tv")}
             </span>
@@ -140,51 +137,23 @@ export function HomeHero({ account, stats, photo, heroPromo }: { account: "guest
   );
 }
 
-/* ---------- about the program + quote ---------- */
-type Testi = { name: string; meta: string; text: string };
+/* ---------- about the program ---------- */
 export function HomeAbout() {
   const t = useT("landing.home.about");
-  const tt = useT("landing.testimonials");
-  const quotes = tt.raw<Testi[]>("items") ?? [];
   const pillars = t.raw<string[]>("pillars") ?? [];
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (quotes.length < 2) return;
-    const id = setInterval(() => setI((v) => (v + 1) % quotes.length), 6000);
-    return () => clearInterval(id);
-  }, [quotes.length]);
-  const q = quotes[i];
   return (
     <section className="relative pt-10">
       <div className="container">
-        <div className="relative grid gap-10 border-y border-dashed border-slate-200 py-12 md:grid-cols-2 md:gap-0">
-          <span aria-hidden className="absolute -top-3 left-1/2 hidden -translate-x-1/2 text-slate-300 md:block">+</span>
-          <span aria-hidden className="absolute -bottom-3 left-1/2 hidden -translate-x-1/2 text-slate-300 md:block">+</span>
-          <motion.div {...up()} className="md:border-r md:border-dashed md:border-slate-200 md:pr-10">
+        <div className="relative border-y border-dashed border-slate-200 py-12">
+          <motion.div {...up()} className="mx-auto max-w-3xl text-center">
             <Kicker icon={<Clapperboard className="h-3.5 w-3.5" />}>{t("label")}</Kicker>
             <p className="mt-4 text-[15px] leading-relaxed text-slate-700">{t("p1")}</p>
             <p className="mt-3 text-[15px] leading-relaxed text-slate-700">{t("p2")}</p>
-            <ul className="mt-5 flex flex-wrap gap-2">
+            <ul className="mt-5 flex flex-wrap justify-center gap-2">
               {pillars.map((p) => (
                 <li key={p} className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100"><Check className="h-3.5 w-3.5" />{p}</li>
               ))}
             </ul>
-          </motion.div>
-          <motion.div {...up(0.1)} className="flex items-center md:pl-10">
-            {q ? (
-              <div className="flex gap-4">
-                <Sticker name="partyface" size={52} />
-                <div className="min-h-[9rem]">
-                  <Kicker>{t("quoteLabel")}</Kicker>
-                  <AnimatePresence mode="wait">
-                    <motion.blockquote key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.4 }} className="mt-2">
-                      <p className="text-[15px] italic leading-relaxed text-slate-600">“{q.text}”</p>
-                      <footer className="mt-3 text-sm font-bold text-ink">{q.name}<span className="block text-xs font-medium text-slate-600">{q.meta}</span></footer>
-                    </motion.blockquote>
-                  </AnimatePresence>
-                </div>
-              </div>
-            ) : null}
           </motion.div>
         </div>
       </div>

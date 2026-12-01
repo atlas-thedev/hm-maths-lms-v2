@@ -11,6 +11,7 @@
     "admin": "Admin Panel",
     "papers": "Papers & Marks",
     "leaderboard": "Leaderboard",
+    "timetable": "Timetable",
     "events": "Events",
     "channels": "Channels",
     "contact": "Contact us",
@@ -31,6 +32,7 @@
     "lesson": "Lesson",
     "details": "Details",
     "papers": "Papers & Marks",
+    "timetable": "Timetable",
     "events": "Events",
     "channels": "Channels",
     "contact": "Contact us",
@@ -651,59 +653,59 @@
       "hint": "Average 75%+ over 3+ papers, no paper below 70%"
     },
     "firstPaper": {
-      "name": "First paper",
-      "hint": "Sit your first paper"
+      "name": "First Paper",
+      "hint": "Complete your first paper"
     },
     "streak3": {
-      "name": "On fire",
-      "hint": "3-week paper streak"
+      "name": "3-Week Streak",
+      "hint": "Complete 3 weekly papers in a row"
     },
     "streak5": {
-      "name": "Unstoppable",
-      "hint": "5-week paper streak"
+      "name": "5-Week Streak",
+      "hint": "Complete 5 weekly papers in a row"
     },
     "streak10": {
-      "name": "Legend",
-      "hint": "10-week paper streak"
+      "name": "10-Week Streak",
+      "hint": "Complete 10 weekly papers in a row"
     },
     "score90": {
-      "name": "90 club",
-      "hint": "Score 90% or more"
+      "name": "90%+ Score",
+      "hint": "Score 90% or above on a paper"
     },
     "fullMarks": {
-      "name": "Perfect",
-      "hint": "Get full marks on a paper"
+      "name": "Full Marks",
+      "hint": "Score 100% on a paper"
     },
     "top10": {
-      "name": "Top 10",
-      "hint": "Top 10 all-island in your latest paper"
+      "name": "Island Top 10",
+      "hint": "Rank in the all-island top 10"
     },
     "townChampion": {
-      "name": "Center champion",
-      "hint": "#1 in your center in your latest paper"
+      "name": "Center #1",
+      "hint": "Rank #1 in your center"
     },
     "champion": {
-      "name": "Island champion",
-      "hint": "#1 all-island in your latest paper"
+      "name": "Island #1",
+      "hint": "Rank #1 all-island"
     },
     "papers10": {
-      "name": "Dedicated",
-      "hint": "Sit 10 papers"
+      "name": "10 Papers Done",
+      "hint": "Complete 10 papers"
     },
     "hot10": {
-      "name": "Top 10 ×3",
+      "name": "Top 10 (×3)",
       "hint": "All-island top 10 in 3 papers in a row"
     },
     "pass50x5": {
-      "name": "Consistent",
-      "hint": "50% or more in 5 papers in a row"
+      "name": "50%+ (×5)",
+      "hint": "Score 50% or more in 5 papers in a row"
     },
     "score75x3": {
-      "name": "A-streak",
-      "hint": "75% or more in 3 papers in a row"
+      "name": "A-Grade (×3)",
+      "hint": "Score 75% or more in 3 papers in a row"
     },
     "improve3": {
-      "name": "Rising star",
+      "name": "3× Improved",
       "hint": "Beat your previous score 3 times in a row"
     }
   },

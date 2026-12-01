@@ -61,12 +61,12 @@ export function CentersForm({ initial, usage }: { initial: Center[]; usage: Reco
                 <div id={`c-${r.uid}`} className="grid grid-cols-1 gap-x-4 gap-y-3 border-t bg-muted/30 px-4 py-4 sm:grid-cols-2">
                   <div className="flex items-center justify-between gap-2 border-b pb-3 sm:hidden sm:col-span-2"><span className="text-sm font-medium">Order / remove</span><span className="flex gap-0.5">{tools(r, i)}</span></div>
                   {r.isNew && (
-                    <Field label="ID (can't be changed later)" htmlFor={`k-${r.uid}`} className="sm:col-span-2" hint="Used behind the scenes on students and classes. English letters, e.g. Nugegoda.">
-                      <Input id={`k-${r.uid}`} value={r.key} onChange={(e) => patch(r.uid, { key: e.target.value })} placeholder="Nugegoda" maxLength={40} />
+                    <Field label="ID (can't be changed later)" htmlFor={`k-${r.uid}`} className="sm:col-span-2" hint="Used behind the scenes on students and classes. English letters, e.g. Galle.">
+                      <Input id={`k-${r.uid}`} value={r.key} onChange={(e) => patch(r.uid, { key: e.target.value })} placeholder="Galle" maxLength={40} />
                     </Field>
                   )}
-                  <Field label="Name (English)" htmlFor={`e-${r.uid}`}><Input id={`e-${r.uid}`} value={r.en} onChange={(e) => patch(r.uid, { en: e.target.value })} maxLength={80} placeholder="Nugegoda" /></Field>
-                  <Field label="Name (සිංහල)" htmlFor={`s-${r.uid}`}><Input id={`s-${r.uid}`} value={r.si} onChange={(e) => patch(r.uid, { si: e.target.value })} maxLength={80} placeholder="නුගේගොඩ" /></Field>
+                  <Field label="Name (English)" htmlFor={`e-${r.uid}`}><Input id={`e-${r.uid}`} value={r.en} onChange={(e) => patch(r.uid, { en: e.target.value })} maxLength={80} placeholder="Galle" /></Field>
+                  <Field label="Name (සිංහල)" htmlFor={`s-${r.uid}`}><Input id={`s-${r.uid}`} value={r.si} onChange={(e) => patch(r.uid, { si: e.target.value })} maxLength={80} placeholder="ගාල්ල" /></Field>
                   <Field label="Hall / institute (English)" htmlFor={`ve-${r.uid}`}><Input id={`ve-${r.uid}`} value={r.venueEn} onChange={(e) => patch(r.uid, { venueEn: e.target.value })} maxLength={80} placeholder="optional" /></Field>
                   <Field label="Hall / institute (සිංහල)" htmlFor={`vs-${r.uid}`}><Input id={`vs-${r.uid}`} value={r.venueSi} onChange={(e) => patch(r.uid, { venueSi: e.target.value })} maxLength={80} placeholder="optional" /></Field>
                   <Field label="Latitude" htmlFor={`la-${r.uid}`}><Input id={`la-${r.uid}`} inputMode="decimal" value={r.lat ?? ""} onChange={(e) => patch(r.uid, { lat: num(e.target.value) })} placeholder="6.8649" /></Field>

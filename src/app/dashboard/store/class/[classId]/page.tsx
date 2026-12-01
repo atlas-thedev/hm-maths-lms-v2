@@ -72,7 +72,7 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
       </div>
     </div>
   );
-  const form = <EnrollForm classId={classId} userId={user.id} months={months} defaultMonth={firstOpen.value} />;
+  const form = <EnrollForm classId={classId} userId={user.id} months={months} defaultMonth={firstOpen.value} defaultTown={profile.town} deliveryBanner={delivery} />;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_420px]">
@@ -162,7 +162,7 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
               {t("payAnother")}
               <ArrowRight className="h-4 w-4 transition group-open:rotate-90" />
             </summary>
-            <div className="space-y-4 border-t p-4">{delivery}{form}</div>
+            <div className="space-y-4 border-t p-4">{form}</div>
           </details>
         )}
 
@@ -190,7 +190,6 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
                   </div>
                 </div>
               )}
-              {delivery}
               {form}
             </CardContent>
           </Card>

@@ -1,7 +1,7 @@
 import type { SiteData } from "@/lib/site-data";
 import type { Brand } from "@/lib/settings";
 import type { Center } from "@/lib/centers";
-import { absolute, centerSlug, SITE_URL } from "@/lib/seo";
+import { absolute, centerSlug, OG_IMAGE_URL, SITE_URL } from "@/lib/seo";
 
 /** schema.org graph shared by the home page and the center pages (same @ids, so Google sees one organisation). */
 export function siteGraph(o: {
@@ -19,7 +19,7 @@ export function siteGraph(o: {
     {
       "@type": ["EducationalOrganization", "LocalBusiness"], "@id": org, name: brand.name, alternateName: [`${brand.owner} Combined Maths`, `${brand.owner} A/L Combined Mathematics`],
       url: `${SITE_URL}/`, logo: { "@type": "ImageObject", url: absolute(brand.logo.image ?? "/icon-512.png"), width: 512, height: 512 },
-      image: [absolute("/opengraph-image.jpg")], description: o.description, telephone: phone, priceRange: "LKR",
+      image: [OG_IMAGE_URL], description: o.description, telephone: phone, priceRange: "LKR",
       sameAs, founder: { "@id": `${SITE_URL}/#teacher` },
       contactPoint: [{ "@type": "ContactPoint", telephone: phone, contactType: "customer support", areaServed: "LK", availableLanguage: ["Sinhala", "English"] }],
       areaServed: [{ "@type": "Country", name: "Sri Lanka" }, ...centers.map((c) => ({ "@type": "City", name: c.en }))],
@@ -32,13 +32,13 @@ export function siteGraph(o: {
       knowsAbout: ["Combined Mathematics", "G.C.E. Advanced Level", "Pure Mathematics", "Applied Mathematics", "A/L Mathematics past papers"],
     },
     {
-      "@type": "Person", "@id": `${SITE_URL}/#teacher`, name: brand.owner, alternateName: "හසිත මඳුසංක", jobTitle: "A/L Combined Mathematics Teacher",
+      "@type": "Person", "@id": `${SITE_URL}/#teacher`, name: brand.owner, alternateName: "හසිත මධුසංක", jobTitle: "A/L Combined Mathematics Teacher",
       honorificSuffix: "B.Sc", worksFor: { "@id": org }, sameAs, image: absolute(SITE.youtube.avatar ?? "/images/hasitha-yt.webp"),
     },
     ...(o.classes ?? []).map((c) => ({
       "@type": "Course", name: c.title, description: c.description?.replace(/\s+/g, " ").slice(0, 300) || `${c.title}: G.C.E. A/L Combined Mathematics by ${brand.owner}.`,
-      provider: { "@id": org }, educationalLevel: "G.C.E. Advanced Level", inLanguage: ["si", "en"], url: absolute(c.isFree ? "/dashboard/free-zone" : `/dashboard/store/class/${c.id}`),
-      offers: { "@type": "Offer", category: c.isFree ? "Free" : "Paid", price: c.isFree ? 0 : c.fee, priceCurrency: "LKR", availability: "https://schema.org/InStock", url: absolute(`/dashboard/store/class/${c.id}`) },
+      provider: { "@id": org }, educationalLevel: "G.C.E. Advanced Level", inLanguage: ["si", "en"], url: absolute("/store"),
+      offers: { "@type": "Offer", category: c.isFree ? "Free" : "Paid", price: c.isFree ? 0 : c.fee, priceCurrency: "LKR", availability: "https://schema.org/InStock", url: absolute("/store") },
     })),
     ...(o.faq?.length ? [{ "@type": "FAQPage", "@id": `${SITE_URL}/#faq`, mainEntity: o.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }] : []),
     ...(o.extra ?? []),

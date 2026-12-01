@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Eye, EyeOff, Loader2, Search, Trash2, UserRound } from "lucide-react";
+import { Check, Clock, Eye, EyeOff, Globe, Loader2, Search, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { ActionForm } from "@/components/action-form";
 import { FileUpload } from "@/components/file-upload";
@@ -11,7 +11,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { AL_YEARS } from "@/lib/constants";
 import { PAPER_TYPES, pct, type Paper } from "@/lib/papers";
 import type { ClassRow } from "@/lib/types";
-import { cn, initials } from "@/lib/utils";
+import { cn, initials, isoToColomboLocal } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { deleteMarkAction, deletePaperAction, saveMarkAction, savePaperAction, searchStudentsAction, type StudentHit } from "./actions";
 
@@ -24,6 +24,7 @@ export function PaperForm({ paper, newId, classes, today }: {
   const id = paper?.id ?? newId!;
   const [type, setType] = useState<string>(paper?.paper_type ?? "weekly");
   const [published, setPublished] = useState(paper?.is_published ?? true);
+  const [onlineEnabled, setOnlineEnabled] = useState(Boolean(paper?.online_enabled));
   return (
     <ActionForm action={savePaperAction} className="space-y-5">
       <input type="hidden" name="id" value={id} />
@@ -67,12 +68,54 @@ export function PaperForm({ paper, newId, classes, today }: {
         <Textarea id={`desc-${id}`} name="description" defaultValue={paper?.description ?? ""} placeholder={t("descriptionPlaceholder")} maxLength={2000} />
       </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label={t("paperFile")} hint={t("optional")}>
-          <FileUpload bucket="papers" prefix={id} name="paper_path" accept="application/pdf,image/jpeg,image/png,image/webp" maxMB={25} defaultValue={paper?.paper_path} label={t("upload")} />
+        <Field label={t("paperFile")} hint={onlineEnabled ? "Required for Online Paper" : t("optional")}>
+          <FileUpload bucket="papers" prefix={id} name="paper_path" accept="application/pdf,image/jpeg,image/png,image/webp" maxMB={25} defaultValue={paper?.paper_path} required={onlineEnabled} label={t("upload")} />
         </Field>
-        <Field label={t("answersFile")} hint={t("optional")}>
-          <FileUpload bucket="papers" prefix={id} name="answers_path" accept="application/pdf,image/jpeg,image/png,image/webp" maxMB={25} defaultValue={paper?.answers_path} label={t("upload")} />
+        <Field label={t("answersFile")} hint={onlineEnabled ? "Required for Online (unlocks for students after upload)" : t("optional")}>
+          <FileUpload bucket="papers" prefix={id} name="answers_path" accept="application/pdf,image/jpeg,image/png,image/webp" maxMB={25} defaultValue={paper?.answers_path} required={onlineEnabled} label={t("upload")} />
         </Field>
+      </div>
+      <div className="rounded-2xl border bg-muted/20 p-4 space-y-4">
+        <label className="flex cursor-pointer items-center justify-between gap-4">
+          <span className="flex items-center gap-3">
+            <IconTile icon={Globe} tone={onlineEnabled ? "info" : "neutral"} />
+            <span>
+              <span className="block text-sm font-semibold">Online Timed Paper & Upload</span>
+              <span className="block text-xs text-muted-foreground">
+                {onlineEnabled
+                  ? "Online students wait until physical class ends, then download, upload pages & get marked PDFs."
+                  : "Enable timed online sitting, +20 min grace uploads & separate online leaderboard."}
+              </span>
+            </span>
+          </span>
+          <input type="checkbox" name="online_enabled" checked={onlineEnabled} onChange={(e) => setOnlineEnabled(e.target.checked)} className="peer sr-only" />
+          <span className="relative h-6 w-11 shrink-0 rounded-full bg-input transition after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:bg-primary peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
+        </label>
+        {onlineEnabled && (
+          <div className="grid grid-cols-1 gap-4 border-t pt-4 sm:grid-cols-2">
+            <Field label="Physical Class Ends / Online Unlocks (SL Time)" htmlFor={`phys-end-${id}`} hint="Online students cannot download the paper before this time.">
+              <Input id={`phys-end-${id}`} name="physical_ends_at" type="datetime-local" defaultValue={isoToColomboLocal(paper?.physical_ends_at)} />
+            </Field>
+            <Field label="Online Closes At (SL Time)" htmlFor={`online-close-${id}`} hint="Normal submission deadline (before any +20 min grace).">
+              <Input id={`online-close-${id}`} name="online_closes_at" type="datetime-local" defaultValue={isoToColomboLocal(paper?.online_closes_at)} />
+            </Field>
+            <Field label="Online Opens Override (optional)" htmlFor={`online-open-${id}`} hint="Leave blank to unlock right when physical ends.">
+              <Input id={`online-open-${id}`} name="online_opens_at" type="datetime-local" defaultValue={isoToColomboLocal(paper?.online_opens_at)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Duration (min)" htmlFor={`dur-${id}`}>
+                <Input id={`dur-${id}`} name="duration_minutes" type="number" min={15} max={600} defaultValue={paper?.duration_minutes ?? 150} />
+              </Field>
+              <Field label="Grace Ext. (min)" htmlFor={`ext-${id}`}>
+                <Input id={`ext-${id}`} name="extension_minutes" type="number" min={0} max={60} defaultValue={paper?.extension_minutes ?? 20} />
+              </Field>
+            </div>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground sm:col-span-2">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-primary" />
+              All times are in Sri Lanka time (UTC+5:30). Online submissions are ranked separately from Physical Hall marks.
+            </p>
+          </div>
+        )}
       </div>
       <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border bg-muted/30 p-4">
         <span className="flex items-center gap-3">

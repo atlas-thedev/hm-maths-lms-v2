@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { isOwnerRole, requireAdmin } from "@/lib/auth";
 import { PAPER_TYPES } from "@/lib/papers";
 import type { ActionState } from "@/lib/types";
-import { normalizeMobile, toStudentId } from "@/lib/utils";
+import { colomboLocalToISO, normalizeMobile, toStudentId } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 
 const m = async (k: string, v?: Record<string, string | number>) => (await getT("errors.papers"))(k, v);
@@ -22,6 +22,12 @@ export async function savePaperAction(_p: ActionState, fd: FormData): Promise<Ac
   const type = str(fd, "paper_type");
   const total = Number(str(fd, "total_marks"));
   const year = str(fd, "al_year");
+  const onlineEnabled = fd.get("online_enabled") === "on";
+  const physicalEndsAt = colomboLocalToISO(optStr(fd, "physical_ends_at"));
+  const onlineOpensAt = colomboLocalToISO(optStr(fd, "online_opens_at")) ?? physicalEndsAt;
+  const onlineClosesAt = colomboLocalToISO(optStr(fd, "online_closes_at"));
+  const durationMinutes = Number(str(fd, "duration_minutes") || 150);
+  const extensionMinutes = Number(str(fd, "extension_minutes") || 20);
   const row = {
     title: str(fd, "title"),
     description: optStr(fd, "description"),
@@ -33,10 +39,25 @@ export async function savePaperAction(_p: ActionState, fd: FormData): Promise<Ac
     paper_path: optStr(fd, "paper_path"),
     answers_path: optStr(fd, "answers_path"),
     is_published: fd.get("is_published") === "on",
+    online_enabled: onlineEnabled,
+    physical_ends_at: onlineEnabled ? physicalEndsAt : null,
+    online_opens_at: onlineEnabled ? onlineOpensAt : null,
+    online_closes_at: onlineEnabled ? onlineClosesAt : null,
+    duration_minutes: Number.isFinite(durationMinutes) && durationMinutes >= 15 && durationMinutes <= 600 ? Math.round(durationMinutes) : 150,
+    extension_minutes: Number.isFinite(extensionMinutes) && extensionMinutes >= 0 && extensionMinutes <= 60 ? Math.round(extensionMinutes) : 20,
   };
   if (row.title.length < 2) return { error: await m("title") };
   if (!DATE_RE.test(row.paper_date)) return { error: await m("date") };
   if (!(total > 0 && total <= 1000)) return { error: await m("total") };
+  if (onlineEnabled && !row.paper_path) {
+    return { error: "Please upload the Question Paper PDF/image before enabling Online Paper mode." };
+  }
+  if (onlineEnabled && !row.answers_path) {
+    return { error: "Please upload the Marksheet / Answers file before enabling Online Paper mode." };
+  }
+  if (onlineEnabled && onlineOpensAt && onlineClosesAt && new Date(onlineClosesAt) <= new Date(onlineOpensAt)) {
+    return { error: "Online closing time must be after the opening / physical end time." };
+  }
   for (const p of [row.paper_path, row.answers_path]) if (p && !p.startsWith(`${id}/`)) return { error: await m("invalid") };
 
   if (!isNew) {

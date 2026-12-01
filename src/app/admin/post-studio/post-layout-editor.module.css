@@ -1,0 +1,25 @@
+.moving {
+  cursor: grab;
+  touch-action: none;
+  outline: 2px solid hsl(var(--primary) / .55);
+  outline-offset: 2px;
+}
+
+.moving:active,
+.moving:active [data-post-item] {
+  cursor: grabbing;
+}
+
+.moving img {
+  -webkit-user-drag: none;
+}
+
+.moving [data-post-item]:not([data-post-item="photo"]):hover,
+.moving [data-post-selected] {
+  outline: 4px dashed #51c8f4;
+  outline-offset: 4px;
+}
+
+.moving [data-post-item="photo"][data-post-selected] {
+  outline-offset: -5px;
+}

@@ -20,7 +20,7 @@ export default async function AdminPapersPage() {
   const [t, tc, f] = await Promise.all([getT("admin.papers"), getT("common"), getFormat()]);
   const [{ data: papers, error }, { data: classes }, { data: marks }] = await Promise.all([
     db.from("papers").select("*").order("paper_date", { ascending: false }).order("created_at", { ascending: false }).limit(200),
-    db.from("classes").select("id, title").order("title"),
+    db.from("classes").select("id, title, class_type").neq("class_type", "Combo").eq("is_active", true).order("title"),
     db.from("paper_marks").select("paper_id, marks").limit(20000),
   ]);
   const rows = (papers ?? []) as Paper[];

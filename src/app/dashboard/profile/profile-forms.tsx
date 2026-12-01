@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { Loader2, Lock, Trash2, Upload, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { ActionForm } from "@/components/action-form";
+import { PasswordInput } from "@/components/password-input";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { setAvatarAction, updateProfileAction } from "@/app/dashboard/actions";
+import { changePasswordAction, setAvatarAction, updateProfileAction } from "@/app/dashboard/actions";
 import {
   PROFILE_SYNC_EVENT,
   type ProfileSyncPayload,
@@ -387,6 +388,92 @@ export function ProfileForm({ profile, initialPhotoUrl }: { profile: Profile; in
               <Zap className="h-3.5 w-3.5 text-primary" /> {t("realtimeActive")}
             </span>
             <SubmitButton pendingText={tc("actions.saving")}>{tc("actions.saveChanges")}</SubmitButton>
+          </div>
+        </>
+      )}
+    </ActionForm>
+  );
+}
+
+export function ChangePasswordForm() {
+  const t = useT("portal.profile");
+  const [resetKey, setResetKey] = useState(0);
+  const tips = t.raw<string[]>("tips") ?? [];
+
+  return (
+    <ActionForm
+      key={resetKey}
+      action={changePasswordAction}
+      className="space-y-4"
+      resetOnSuccess
+      onSuccess={() => {
+        setResetKey((k) => k + 1);
+      }}
+    >
+      {(state) => (
+        <>
+          <Field
+            label={t("current")}
+            htmlFor="current_password"
+            error={state?.fieldErrors?.current_password}
+          >
+            <PasswordInput
+              id="current_password"
+              name="current_password"
+              autoComplete="current-password"
+              required
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              label={t("new")}
+              htmlFor="new_password"
+              error={state?.fieldErrors?.new_password}
+            >
+              <PasswordInput
+                id="new_password"
+                name="new_password"
+                autoComplete="new-password"
+                minLength={8}
+                meter
+                required
+              />
+            </Field>
+
+            <Field
+              label={t("confirm")}
+              htmlFor="confirm_password"
+              error={state?.fieldErrors?.confirm_password}
+            >
+              <PasswordInput
+                id="confirm_password"
+                name="confirm_password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+              />
+            </Field>
+          </div>
+
+          {tips.length > 0 && (
+            <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5 text-xs">
+              <p className="font-semibold text-foreground/90">{t("tipsTitle")}</p>
+              <ul className="mt-1.5 grid grid-cols-1 gap-1.5 text-muted-foreground sm:grid-cols-2">
+                {tips.map((tip, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
+                    <span>{tip}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end border-t pt-4">
+            <SubmitButton pendingText={t("updating")}>
+              {t("change")}
+            </SubmitButton>
           </div>
         </>
       )}

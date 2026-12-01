@@ -13,7 +13,7 @@ import { townKeys } from "@/lib/centers";
 import { getCenters } from "@/lib/settings";
 import { periodRange, type Paper } from "@/lib/papers";
 import { getOverallBoard } from "@/lib/paper-data";
-import { cn, currentMonth, formatLKR } from "@/lib/utils";
+import { cn, currentMonth, formatLKR, isComboChildEnrollment } from "@/lib/utils";
 import { getFormat, getT } from "@/i18n/server";
 import { Sticker } from "@/components/sticker";
 
@@ -30,13 +30,14 @@ export default async function AdminHome() {
     db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
     db.from("classes").select("id", { count: "exact", head: true }).eq("is_active", true),
     db.from("enrollments").select("id", { count: "exact", head: true }).eq("status", "pending"),
-    db.from("enrollments").select("amount").eq("status", "approved").eq("month", month),
+    db.from("enrollments").select("amount, admin_note").eq("status", "approved").eq("month", month),
     db.from("enrollments").select("id, month, status, created_at, profiles:profiles!enrollments_student_id_fkey(full_name, student_id), classes(title)").order("created_at", { ascending: false }).limit(8),
     db.from("papers").select("*").order("paper_date", { ascending: false }).limit(4),
     db.from("profiles").select("town").eq("role", "student").limit(20000),
     getOverallBoard(db, { from, to, limit: 5 }),
   ]);
-  const revenue = (approvedThisMonth.data ?? []).reduce((s, r) => s + Number(r.amount ?? 0), 0);
+  const paidThisMonth = (approvedThisMonth.data ?? []).filter((r) => !isComboChildEnrollment(r));
+  const revenue = paidThisMonth.reduce((s, r) => s + Number(r.amount ?? 0), 0);
   type Recent = { id: string; month: string; status: string; created_at: string; profiles: { full_name: string; student_id: string } | null; classes: { title: string } | null };
   const perTown = townKeys(centers).map((x) => ({ town: x, n: (towns.data ?? []).filter((r) => r.town === x).length }));
   const maxTown = Math.max(1, ...perTown.map((x) => x.n));
@@ -71,7 +72,7 @@ export default async function AdminHome() {
         <StaggerItem><StatCard label={t("students")} value={students.count ?? 0} icon={Users} /></StaggerItem>
         <StaggerItem><StatCard label={t("activeClasses")} value={classes.count ?? 0} icon={BookOpen} tone="info" /></StaggerItem>
         <StaggerItem><StatCard label={t("slips")} value={pending.count ?? 0} icon={CreditCard} tone="warning" hint={t("slipsHint")} /></StaggerItem>
-        <StaggerItem><StatCard label={t("approvedMonth")} value={formatLKR(revenue)} icon={Wallet} tone="success" hint={t("enrollmentsN", { n: approvedThisMonth.data?.length ?? 0 })} /></StaggerItem>
+        <StaggerItem><StatCard label={t("approvedMonth")} value={formatLKR(revenue)} icon={Wallet} tone="success" hint={t("enrollmentsN", { n: paidThisMonth.length })} /></StaggerItem>
       </Stagger>
 
       {/* Quick actions: app-style shortcuts on phones, cards on larger screens */}

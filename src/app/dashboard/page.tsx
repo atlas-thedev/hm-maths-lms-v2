@@ -15,7 +15,7 @@ import { pct } from "@/lib/papers";
 import { getFormat, getScheduleLabel, getT } from "@/i18n/server";
 import { Sticker } from "@/components/sticker";
 import type { ClassRow } from "@/lib/types";
-import { currentMonth } from "@/lib/utils";
+import { currentMonth, isComboChildEnrollment } from "@/lib/utils";
 
 export async function generateMetadata() {
   return { title: (await getT("portal.nav"))("dashboard") };
@@ -46,7 +46,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   ]);
   const thisMonth = enrollments.filter((e) => e.month === month && e.status === "approved" && e.classes);
   // Class fees: the most recent slips first (whatever their status), so an approval or a rejection shows up here.
-  const fees = [...enrollments].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
+  const fees = enrollments.filter((e) => !isComboChildEnrollment(e)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
   type FreeClass = ClassRow & { lessons: { count: number }[] | null };
   const free = (freeRows ?? []) as FreeClass[];
   const firstName = profile.full_name.split(" ")[0];

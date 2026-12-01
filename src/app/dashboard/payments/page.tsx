@@ -7,7 +7,7 @@ import { BankDetails } from "@/components/bank-details";
 import { CopyButton } from "@/components/copy-button";
 import { ButtonLink, Card, CardContent, CardHeader, CardTitle, IconTile, PageHeader, StatCard, buttonVariants, type Tone } from "@/components/ui";
 import { getFormat, getT } from "@/i18n/server";
-import { cn, currentMonth, formatLKR } from "@/lib/utils";
+import { cn, currentMonth, formatLKR, isComboChildEnrollment } from "@/lib/utils";
 import { PaymentHistory, type PaymentRow } from "./payment-history";
 
 export async function generateMetadata() {
@@ -27,7 +27,7 @@ export default async function PaymentsPage() {
 
   type Raw = Omit<PaymentRow, "amount" | "date" | "group"> & { value: number | null; iso: string };
   const raw: Raw[] = [
-    ...enrollments.map((e) => ({
+    ...enrollments.filter((e) => !isComboChildEnrollment(e)).map((e) => ({
       key: `c-${e.id}`, kind: "class" as const, item: e.classes?.title ?? t("classFee"), detail: f.month(e.month),
       value: e.amount ?? e.classes?.fee ?? null, status: e.status, ref: e.bank_ref, shortId: e.id.slice(0, 8), iso: e.created_at,
       slip: e.slip_url, note: e.admin_note, retryHref: e.status === "rejected" ? `/dashboard/store/class/${e.class_id}?month=${e.month}` : null,

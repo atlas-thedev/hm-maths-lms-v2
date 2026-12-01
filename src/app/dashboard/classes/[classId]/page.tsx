@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowDown, ArrowLeft, CalendarDays, Download, FileText, Lock, PlayCircle, Radio } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarDays, CheckCircle2, Clock, Download, FileCheck2, FileText, Globe, Lock, PlayCircle, Radio } from "lucide-react";
 import { isStaffRole, requireUser } from "@/lib/auth";
 import { getClassAccess, getLiveLinks, liveWindow } from "@/lib/data";
 import { ClassBanner } from "@/components/class-banner";
@@ -34,9 +34,27 @@ export default async function ClassroomPage({ params, searchParams }: {
   }
   const month = requested && months.includes(requested) ? requested : months[0];
 
-  const { data } = await db.from("lessons").select("*").in("class_id", targetClassIds).eq("month", month)
-    .order("week_number").order("sort_order").order("created_at");
+  const [{ data }, { data: papersData }] = await Promise.all([
+    db.from("lessons").select("*").in("class_id", targetClassIds).eq("month", month)
+      .order("week_number").order("sort_order").order("created_at"),
+    db.from("papers").select("id, title, paper_type, paper_date, total_marks, online_enabled, physical_ends_at, online_opens_at, online_closes_at")
+      .in("class_id", targetClassIds).eq("is_published", true)
+      .order("paper_date", { ascending: false }).order("created_at", { ascending: false }).limit(24),
+  ]);
   const lessons = (data ?? []) as Lesson[];
+  const classPapers = (papersData ?? []) as {
+    id: string; title: string; paper_type: string; paper_date: string; total_marks: number;
+    online_enabled: boolean; physical_ends_at: string | null; online_opens_at: string | null; online_closes_at: string | null;
+  }[];
+  const paperIds = classPapers.map((p) => p.id);
+  const [{ data: paperMarksData }, { data: paperSubsData }] = paperIds.length
+    ? await Promise.all([
+        db.from("paper_marks").select("paper_id, marks, mode, marked_pdf_path").eq("student_id", user.id).in("paper_id", paperIds),
+        db.from("paper_submissions").select("paper_id, status").eq("student_id", user.id).in("paper_id", paperIds),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const myPaperMark = new Map((paperMarksData ?? []).map((m: any) => [String(m.paper_id), { marks: Number(m.marks), mode: String(m.mode ?? "physical"), markedPdfPath: (m.marked_pdf_path as string | null) ?? null }]));
+  const myPaperSub = new Map((paperSubsData ?? []).map((s: any) => [String(s.paper_id), String(s.status)]));
   const now = Date.now();
   const liveSessions = lessons.map((l) => ({ l, w: liveWindow(l, cls.duration_minutes, now) })).filter((x) => x.w && !x.w.ended)
     .sort((a, b) => (a.l.live_start_time! < b.l.live_start_time! ? -1 : 1));
@@ -155,6 +173,75 @@ export default async function ClassroomPage({ params, searchParams }: {
       </nav>
 
       {liveOpen && liveSection}
+
+      {(cls.class_type === "Paper Class" || classPapers.length > 0) && (
+        <section id="papers" className="scroll-mt-20">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-info/15"><FileCheck2 className="h-4 w-4 text-info" /></span>
+              Paper Class Papers
+              <span className="rounded-full bg-muted px-2 text-xs font-bold tabular-nums text-muted-foreground">{classPapers.length}</span>
+            </h2>
+            <Link href="/dashboard/papers" className="text-xs font-semibold text-primary hover:underline">All papers &amp; results →</Link>
+          </div>
+          {classPapers.length ? (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {classPapers.map((p) => {
+                const mk = myPaperMark.get(p.id);
+                const st = myPaperSub.get(p.id);
+                const unlockIso = p.online_opens_at ?? p.physical_ends_at;
+                const locked = Boolean(p.online_enabled && unlockIso && now < new Date(unlockIso).getTime() && !mk);
+                return (
+                  <div
+                    key={p.id}
+                    className="group flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-soft transition hover:border-primary/40 hover:shadow-md dark:border-white/10"
+                  >
+                    <Link href={`/dashboard/papers/${p.id}`} className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate font-semibold group-hover:text-primary">{p.title}</p>
+                        {p.online_enabled && <Badge variant="info"><Globe className="mr-1 h-3 w-3" /> Online</Badge>}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {f.date(p.paper_date)} · {tc(`paperTypes.${p.paper_type}`)} · {Number(p.total_marks)} marks
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {mk ? (
+                          <Badge variant="success"><CheckCircle2 className="mr-1 h-3 w-3" /> {mk.marks}/{Number(p.total_marks)} ({mk.mode === "online" ? "Online" : "Hall"})</Badge>
+                        ) : st === "submitted" ? (
+                          <Badge variant="warning">Submitted · Marksheet Unlocked</Badge>
+                        ) : locked ? (
+                          <Badge variant="secondary"><Lock className="mr-1 h-3 w-3" /> Unlocks {f.dateTime(unlockIso)}</Badge>
+                        ) : p.online_enabled ? (
+                          <Badge variant="default"><Clock className="mr-1 h-3 w-3" /> Open Now (Sit Online)</Badge>
+                        ) : null}
+                      </div>
+                    </Link>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {mk?.markedPdfPath && (
+                        <a
+                          href={`/api/files/answer-sheets?path=${encodeURIComponent(mk.markedPdfPath)}&download=1`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={buttonVariants({ size: "sm" })}
+                        >
+                          <Download className="h-3.5 w-3.5" /> Marked PDF
+                        </a>
+                      )}
+                      <Link href={`/dashboard/papers/${p.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                        Open
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground shadow-soft">
+              No papers published for this Paper Class yet. Papers will appear here as soon as they are released.
+            </p>
+          )}
+        </section>
+      )}
 
       <section id="recordings" className="scroll-mt-20">
         <h2 className="mb-4 flex items-center gap-2 font-display text-xl font-semibold">

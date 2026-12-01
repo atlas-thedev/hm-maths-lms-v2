@@ -44,7 +44,7 @@ export default async function AdminClassPage({ params, searchParams }: {
   const sp = await searchParams;
   const { db } = await requireOwner();
   const [t, tc, f, sched] = await Promise.all([getT("admin.class"), getT("common"), getFormat(), getScheduleLabel()]);
-  const [{ data: cls }, { data: lessonData }, { data: def }, { data: linkRows }, { data: classesData }, { data: comboItemRows }, { data: enrollData }] = await Promise.all([
+  const [{ data: cls }, { data: lessonData }, { data: def }, { data: linkRows }, { data: classesData }, { data: comboItemRows }, { data: enrollData }, { data: classPapersData }] = await Promise.all([
     db.from("classes").select("*").eq("id", classId).maybeSingle(),
     db.from("lessons").select("*").eq("class_id", classId).order("month", { ascending: false }).order("live_start_time", { ascending: true, nullsFirst: false }).order("week_number").order("sort_order"),
     db.from("class_live_defaults").select("live_url").eq("class_id", classId).maybeSingle(),
@@ -53,9 +53,11 @@ export default async function AdminClassPage({ params, searchParams }: {
     db.from("combo_items").select("class_id").eq("combo_id", classId),
     db.from("enrollments").select("id, student_id, month, status, access_until, created_at, profiles:profiles!enrollments_student_id_fkey(full_name, student_id, mobile)")
       .eq("class_id", classId).in("status", ["approved", "pending"]).order("month", { ascending: false }).limit(2000),
+    db.from("papers").select("id, title, paper_date, total_marks, online_enabled, is_published").eq("class_id", classId).order("paper_date", { ascending: false }).limit(12),
   ]);
   if (!cls) notFound();
   const c = cls as ClassRow;
+  const classPapers = (classPapersData ?? []) as { id: string; title: string; paper_date: string; total_marks: number; online_enabled: boolean; is_published: boolean }[];
   const isCombo = c.class_type === "Combo";
   const availableClasses = (classesData ?? []) as { id: string; title: string; class_type: string; target_year: number | null }[];
   const initialComboItemIds = (comboItemRows ?? []).map((r) => r.class_id as string);
@@ -195,6 +197,35 @@ export default async function AdminClassPage({ params, searchParams }: {
                 hint={missingRec.length ? t("stats.recordingsHint", { n: missingRec.length }) : t("stats.recordingsOk")} />
               <StatCard label={t("stats.pending")} value={pending} icon={Receipt} tone={pending ? "warning" : "neutral"} hint={t("stats.pendingHint")} />
             </div>
+
+            {(c.class_type === "Paper Class" || classPapers.length > 0) && (
+              <Card>
+                <CardHeader className="flex-row items-center justify-between space-y-0">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base"><FileText className="h-4 w-4 text-primary" /> Paper Class Papers ({classPapers.length})</CardTitle>
+                    <CardDescription>Timed online &amp; physical papers linked to this Paper Class.</CardDescription>
+                  </div>
+                  <Link href="/admin/papers" className={buttonVariants({ size: "sm" })}>Manage / Add Papers</Link>
+                </CardHeader>
+                <CardContent>
+                  {classPapers.length ? (
+                    <ul className="divide-y rounded-xl border border-border/80 dark:border-white/10">
+                      {classPapers.map((p) => (
+                        <li key={p.id} className="flex items-center justify-between gap-3 p-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">{p.title}</p>
+                            <p className="text-xs text-muted-foreground">{f.date(p.paper_date)} · {Number(p.total_marks)} marks {p.online_enabled ? "· Online Enabled" : ""}</p>
+                          </div>
+                          <Link href={`/admin/papers/${p.id}`} className={buttonVariants({ size: "sm", variant: "outline" })}>Open &amp; Mark</Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No papers linked to this Paper Class yet. Click &ldquo;Manage / Add Papers&rdquo; and select this class.</p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             <Card>
               <CardHeader icon={CheckCircle2} title={t("checklist.title")}

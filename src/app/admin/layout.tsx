@@ -26,6 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/payments", label: t("payments"), tab: tt("payments"), icon: "payments", badge: pending ?? 0 },
       { href: "/admin/deliveries", label: t("deliveries"), icon: "delivery", badge: toPack ?? 0 },
       { href: "/admin/classes", label: t("classes"), icon: "classes" },
+      { href: "/admin/timetable", label: t("timetable"), icon: "timetable" },
       { href: "/admin/students", label: t("students"), tab: tt("students"), icon: "students" },
     ] },
     { label: tg("assess"), items: [
@@ -33,6 +34,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/exams", label: t("exams"), icon: "exams" },
     ] },
     { label: tg("engage"), items: [
+      { href: "/admin/post-studio", label: t("postStudio"), icon: "palette" },
       { href: "/admin/support", label: t("support"), icon: "chat" },
       { href: "/admin/notices", label: t("notices"), icon: "megaphone" },
       { href: "/admin/events", label: t("events"), icon: "events" },

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireDeveloper } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { asService } from "@/lib/db/pg";
 import {
   DEFAULT_HERO_PROMO,
@@ -17,7 +17,7 @@ const cleanStr = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().sl
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function saveHeroPromoAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const { user, profile } = await requireDeveloper();
+  const { user, profile } = await requireAdmin();
   const href = str(fd, "href") || DEFAULT_HERO_PROMO.href;
   if (!href.startsWith("/") && !/^https:\/\/\S+$/.test(href)) {
     return { error: "Destination link must start with / or https://." };
@@ -50,6 +50,8 @@ export async function saveHeroPromoAction(_p: ActionState, fd: FormData): Promis
 
   revalidatePath("/", "layout");
   revalidatePath("/timetable");
+  revalidatePath("/dashboard/timetable");
+  revalidatePath("/admin/timetable");
   revalidatePath("/dev/timetable");
   return { ok: true, message: next.enabled ? `Saved. Hero promo (${next.year}) is live on the home page.` : "Saved. Hero promo card is hidden." };
 }
@@ -81,7 +83,7 @@ type TimetableInput = {
 };
 
 export async function saveTimetableAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const { user, profile } = await requireDeveloper();
+  const { user, profile } = await requireAdmin();
   let raw: unknown;
   try {
     raw = JSON.parse(str(fd, "entries"));
@@ -222,6 +224,8 @@ export async function saveTimetableAction(_p: ActionState, fd: FormData): Promis
 
   revalidatePath("/", "layout");
   revalidatePath("/timetable");
+  revalidatePath("/dashboard/timetable");
+  revalidatePath("/admin/timetable");
   revalidatePath("/dev/timetable");
-  return { ok: true, message: `Saved ${cleaned.length} class card(s). Live at /timetable.` };
+  return { ok: true, message: `Saved ${cleaned.length} class card(s). Live on Timetable & Student Portal.` };
 }

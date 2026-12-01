@@ -13,12 +13,14 @@
     "owner": "Owner Console",
     "ownerRole": "Owner · Chief Admin",
     "papers": "Papers & marks",
+    "timetable": "Timetable & calendar",
     "events": "Events",
     "attendance": "Attendance & QR Scanner",
     "developer": "Developer panel",
     "developerRole": "Developer",
     "superadminRole": "Super Admin",
     "gallery": "Gallery",
+    "postStudio": "Post Studio",
     "deliveries": "Tute delivery"
   },
   "deliveries": {
@@ -614,13 +616,15 @@
     "papers": "Papers",
     "new": "New",
     "details": "Details",
+    "timetable": "Timetable & calendar",
     "events": "Events",
     "attendance": "Attendance & QR Scanner",
     "owner": "Owner Console",
     "staff": "Staff",
     "activity": "Activity log",
     "landing": "Landing page",
-    "gallery": "Gallery"
+    "gallery": "Gallery",
+    "post-studio": "Post Studio"
   },
   "papers": {
     "title": "Papers & marks",

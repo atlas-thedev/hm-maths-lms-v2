@@ -5,7 +5,10 @@ import { LoginForm } from "./login-form";
 import { Sticker } from "@/components/sticker";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getT("auth.login"))("metaTitle") };
+  return {
+    title: (await getT("auth.login"))("metaTitle"),
+    robots: { index: false, follow: true },
+  };
 }
 
 /** Students sign in with their mobile number or Student ID + password (no third-party sign-in). */

@@ -28,7 +28,7 @@ update public.timetable_entries
    set hall_name  = 'සියලු මධ්‍යස්ථාන සහ Online',
        details    = '',
        start_note = 'නව කණ්ඩායම් ලියාපදිංචිය දැන් ඇරඹේ',
-       fee_label  = 'පළමු දින නොමිලේ',
+       fee_label  = '',
        slots = '[
          {"center_key":"Panadura","hall_name":"සක්යා (Sakya)","day_label":"සෙනසුරාදා / Sat","time_label":"පෙ.ව. 8.00 – 11.30"},
          {"center_key":"Horana","hall_name":"විදුල (Vidula)","day_label":"ඉරිදා / Sun","time_label":"පෙ.ව. 8.00 – 11.30"},

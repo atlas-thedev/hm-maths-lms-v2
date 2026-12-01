@@ -6,13 +6,14 @@ import { centerLabel, centerVenue, type Center } from "@/lib/centers";
 import { centerSlug, ONLINE_SLUG } from "@/lib/seo";
 import { cn, whatsappLink } from "@/lib/utils";
 import type { ClassRow } from "@/lib/types";
+import type { TimetableEntry } from "@/lib/timetable";
 import { interpolate } from "@/i18n/translate";
 import { getLocale, getScheduleLabel, getT } from "@/i18n/server";
 
 type Faq = { q: string; a: string };
 
 /** Text + class list for one center ("Panadura"), for the hub (center = null) or for "online" (online = true). */
-export async function CenterPageBody({ center, centers, classes, online = false }: { center: Center | null; centers: Center[]; classes: ClassRow[]; online?: boolean }) {
+export async function CenterPageBody({ center, centers, classes, timetable = [], online = false }: { center: Center | null; centers: Center[]; classes: ClassRow[]; timetable?: TimetableEntry[]; online?: boolean }) {
   const SITE = await getSiteData();
   const [t, tc, locale, sched] = await Promise.all([getT("landing.seo"), getT("common"), getLocale(), getScheduleLabel()]);
   const town = center ? centerLabel(center, locale) : "";
@@ -72,7 +73,7 @@ export async function CenterPageBody({ center, centers, classes, online = false 
               <ul className="mt-5 grid gap-4 sm:grid-cols-2">
                 {classes.map((c) => (
                   <li key={c.id}>
-                    <Link href={c.is_free ? "/dashboard/free-zone" : `/dashboard/store/class/${c.id}`} className="group flex h-full flex-col rounded-2xl border border-black/5 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <Link href={c.is_free ? "/dashboard/free-zone" : `/dashboard/store/class/${c.id}`} rel="nofollow" className="group flex h-full flex-col rounded-2xl border border-black/5 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-wider">
                         <span className="rounded-full bg-teal-50 px-2.5 py-1 text-teal-700">{tc(`classTypes.${c.class_type}`)}</span>
                         {c.target_year ? <span className="rounded-full bg-brand-50 px-2.5 py-1 text-brand-700">{t("batch", { year: c.target_year })}</span> : null}
@@ -81,6 +82,32 @@ export async function CenterPageBody({ center, centers, classes, online = false 
                       {sched(c) ? <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-600"><CalendarClock className="h-3.5 w-3.5" />{sched(c)}</p> : null}
                       <div className="mt-auto flex items-center justify-between gap-2 pt-4">
                         <span className="font-display font-bold">{c.is_free ? t("free") : t("perMonth", { amount: Number(c.fee).toLocaleString("en-LK") })}</span>
+                        <span className="text-sm font-semibold text-brand-700">{t("view")} →</span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : timetable.length ? (
+              <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+                {timetable.map((entry) => (
+                  <li key={entry.id}>
+                    <Link href="/timetable" className="group flex h-full flex-col rounded-2xl border border-black/5 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-wider">
+                        <span className="rounded-full bg-teal-50 px-2.5 py-1 text-teal-700">{tc(`classTypes.${entry.class_type}`)}</span>
+                        {entry.batch_year ? <span className="rounded-full bg-brand-50 px-2.5 py-1 text-brand-700">{t("batch", { year: entry.batch_year })}</span> : null}
+                      </div>
+                      <h3 className="mt-3 font-display text-lg font-bold group-hover:text-brand-700">{entry.title}</h3>
+                      <div className="mt-2 space-y-1 text-xs text-slate-600">
+                        {entry.slots.map((s, idx) => (
+                          <p key={idx} className="flex items-center gap-1.5">
+                            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-brand-600" />
+                            <span>{[s.hall_name, s.day_label, s.time_label !== "-" ? s.time_label : ""].filter(Boolean).join(" · ")}</span>
+                          </p>
+                        ))}
+                      </div>
+                      <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+                        <span className="font-display font-bold text-slate-900">{entry.fee_label || t("view")}</span>
                         <span className="text-sm font-semibold text-brand-700">{t("view")} →</span>
                       </div>
                     </Link>

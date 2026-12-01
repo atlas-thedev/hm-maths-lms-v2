@@ -13,7 +13,6 @@ const LINKS = [
   ["how", "/#how"],
   ["story", "/#story"],
   ["classes", "/#classes"],
-  ["testimonials", "/#testimonials"],
   ["support", "/#support"],
 ] as const;
 

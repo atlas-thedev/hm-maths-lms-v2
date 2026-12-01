@@ -13,12 +13,14 @@
     "owner": "හිමිකරු පුවරුව",
     "ownerRole": "හිමිකරු · ප්‍රධාන පරිපාලක",
     "papers": "පත්‍ර හා ලකුණු",
+    "timetable": "කාලසටහන සහ දින දර්ශනය",
     "events": "සිදුවීම්",
     "attendance": "පැමිණීම සහ QR ස්කෑනරය",
     "developer": "සංවර්ධක පුවරුව",
     "developerRole": "සංවර්ධක",
     "superadminRole": "සුපිරි පරිපාලක",
     "deliveries": "Tute බෙදාහැරීම",
+    "postStudio": "Post Studio (පෝස්ට් නිර්මාණය)",
     "gallery": "ඡායාරූප ගැලරිය"
   },
   "deliveries": {
@@ -614,13 +616,15 @@
     "papers": "ප්‍රශ්න පත්‍ර",
     "new": "අලුත්",
     "details": "විස්තර",
+    "timetable": "කාලසටහන සහ දින දර්ශනය",
     "events": "සිදුවීම්",
     "attendance": "පැමිණීම සහ QR ස්කෑනරය",
     "owner": "හිමිකරු පුවරුව",
     "staff": "කාර්ය මණ්ඩලය",
     "activity": "ක්‍රියාකාරකම් සටහන",
     "landing": "මුල් පිටුව",
-    "gallery": "ඡායාරූප ගැලරිය"
+    "gallery": "ඡායාරූප ගැලරිය",
+    "post-studio": "Post Studio"
   },
   "papers": {
     "title": "පත්‍ර හා ලකුණු",

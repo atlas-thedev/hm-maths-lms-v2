@@ -25,7 +25,7 @@ export async function HomeFooter() {
           </div>
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-400">{t("home.footer.quick")}</h3>
-            <ul className="mt-3 space-y-2 text-sm text-slate-300">{quick.map(([h, l]) => <li key={h}><Link href={h} className="hover:text-brand-300">{l}</Link></li>)}</ul>
+            <ul className="mt-3 space-y-2 text-sm text-slate-300">{quick.map(([h, l]) => <li key={h}><Link href={h} rel={h.startsWith("/dashboard") ? "nofollow" : undefined} className="hover:text-brand-300">{l}</Link></li>)}</ul>
           </div>
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-400">{t("home.footer.telegram")}</h3>

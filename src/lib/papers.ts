@@ -2,6 +2,7 @@ import type { Town } from "./constants";
 
 export const PAPER_TYPES = ["weekly", "monthly", "model", "term"] as const;
 export type PaperType = (typeof PAPER_TYPES)[number];
+export type PaperMode = "physical" | "online";
 
 export interface Paper {
   id: string;
@@ -15,7 +16,32 @@ export interface Paper {
   paper_path: string | null;
   answers_path: string | null;
   is_published: boolean;
+  online_enabled?: boolean;
+  physical_ends_at?: string | null;
+  online_opens_at?: string | null;
+  online_closes_at?: string | null;
+  duration_minutes?: number | null;
+  extension_minutes?: number;
   created_at: string;
+}
+
+export interface PaperSubmission {
+  id: string;
+  paper_id: string;
+  student_id: string;
+  status: "in_progress" | "submitted" | "graded";
+  page_paths: string[];
+  merged_pdf_path: string | null;
+  marked_pdf_path: string | null;
+  downloaded_at: string;
+  submitted_at: string | null;
+  extended_at: string | null;
+  extension_reason: string | null;
+  extension_minutes: number;
+  marks: number | null;
+  feedback: string | null;
+  graded_by: string | null;
+  graded_at: string | null;
 }
 
 /** attempt (1st / 2nd / 3rd A/L attempt), al_year and premium come with every leaderboard row. */

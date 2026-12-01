@@ -8,7 +8,7 @@ import { WhatsAppIcon } from "@/components/brand-icons";
 import { requireAdmin } from "@/lib/auth";
 import { EmptyState, PageHeader, buttonVariants, cardVariants } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
-import { cn, currentMonth, formatLKR, shiftMonth, whatsappLink } from "@/lib/utils";
+import { cn, currentMonth, formatLKR, isComboChildEnrollment, shiftMonth, whatsappLink } from "@/lib/utils";
 import { getFormat, getT } from "@/i18n/server";
 import { GrantAccessForm, ReviewButtons } from "../forms";
 
@@ -106,7 +106,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
             const wa = whatsappLink(r.profiles?.mobile, status === "pending"
               ? t("waApproved", { name: r.profiles?.full_name, class: r.classes?.title, month: f.month(r.month) })
               : t("waRegarding", { name: r.profiles?.full_name, class: r.classes?.title, month: f.month(r.month) }));
-            const mismatch = r.amount !== null && r.classes && Number(r.amount) !== Number(r.classes.fee);
+            const comboChild = isComboChildEnrollment(r);
+            const mismatch = !comboChild && r.amount !== null && r.classes && Number(r.amount) !== Number(r.classes.fee);
             const reviewerName = r.reviewed_by ? nameOf.get(r.reviewed_by) ?? tc("shell.admin") : null;
             return (
               <div key={r.id} className={cn(cardVariants(), "grid grid-cols-1 gap-4 p-4 md:grid-cols-[180px_1fr]")}>
@@ -132,7 +133,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                   <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
                     <div><dt className="text-xs text-muted-foreground">{t("class")}</dt><dd className="font-medium">{r.classes?.title}</dd></div>
                     <div><dt className="text-xs text-muted-foreground">{t("month")}</dt><dd className="font-medium">{f.month(r.month)}</dd></div>
-                    <div><dt className="text-xs text-muted-foreground">{t("amount")}</dt><dd className={cn("font-medium", mismatch && "text-warning")}>{r.amount !== null ? formatLKR(r.amount) : tc("dash")}</dd></div>
+                    <div><dt className="text-xs text-muted-foreground">{t("amount")}</dt><dd className={cn("font-medium", mismatch && "text-warning")}>{comboChild ? tc("classTypes.Combo") : r.amount !== null ? formatLKR(r.amount) : tc("dash")}</dd></div>
                     <div><dt className="text-xs text-muted-foreground">{t("submitted")}</dt><dd>{f.dateTime(r.created_at)}</dd></div>
                     {r.status === "approved" && (
                       <div className="col-span-2"><dt className="text-xs text-muted-foreground">{t("accessUntil")}</dt>

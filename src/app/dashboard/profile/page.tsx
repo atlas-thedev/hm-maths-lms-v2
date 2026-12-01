@@ -1,11 +1,11 @@
-import { CalendarDays, CheckCircle2, GraduationCap, MapPin, QrCode, Repeat, School, Truck, UserRound } from "lucide-react";
+import { CalendarDays, CheckCircle2, GraduationCap, KeyRound, MapPin, QrCode, Repeat, School, Truck, UserRound } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { CopyButton } from "@/components/copy-button";
 import { Alert, Card, CardContent, CardHeader, PageHeader } from "@/components/ui";
 import { getFormat, getT } from "@/i18n/server";
 import { cn, initials } from "@/lib/utils";
 import { qrSvg } from "@/lib/qr";
-import { AvatarControls, ProfileForm } from "./profile-forms";
+import { AvatarControls, ChangePasswordForm, ProfileForm } from "./profile-forms";
 import { PremiumMark } from "@/components/premium-badge";
 import { StudentIdCard } from "@/components/student-id-card";
 
@@ -170,6 +170,10 @@ export default async function ProfilePage() {
             <CardContent className="pt-5 sm:pt-5"><ProfileForm profile={profile} initialPhotoUrl={photo} /></CardContent>
           </Card>
 
+          <Card id="password" data-testid="change-password-card">
+            <CardHeader icon={KeyRound} title={t("password")} description={t("securityHint")} className="border-b" />
+            <CardContent className="pt-5 sm:pt-5"><ChangePasswordForm /></CardContent>
+          </Card>
         </div>
       </div>
     </div>

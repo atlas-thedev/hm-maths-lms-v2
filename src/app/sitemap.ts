@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { asService } from "@/lib/db/pg";
 import { getBrand, getBrandSettings, getCenters } from "@/lib/settings";
-import { absolute, centerSlug, ONLINE_SLUG } from "@/lib/seo";
+import { absolute, centerSlug, OG_IMAGE_URL, ONLINE_SLUG } from "@/lib/seo";
 import { galleryUrl } from "@/lib/gallery";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch { /* the sitemap still lists the static pages */ }
 
   const logo = absolute(brand.logo.image ?? "/icon-512.png");
-  const homeImages = [absolute("/opengraph-image.jpg"), logo, ...(brandSettings.heroPhoto ? [absolute(brandSettings.heroPhoto)] : [absolute("/images/hasitha-hero.webp")]), ...(brandSettings.groupPhoto ? [absolute(brandSettings.groupPhoto)] : [])];
+  const homeImages = [OG_IMAGE_URL, logo, ...(brandSettings.heroPhoto ? [absolute(brandSettings.heroPhoto)] : [absolute("/images/sir-hero-color.webp")]), ...(brandSettings.groupPhoto ? [absolute(brandSettings.groupPhoto)] : [])];
 
   return [
     { url: absolute("/"), lastModified: classesChanged ?? now, changeFrequency: "weekly", priority: 1, images: homeImages },
@@ -38,6 +38,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       images: a.photos.slice(0, 20).map((p) => absolute(galleryUrl(p))),
     })),
     { url: absolute("/register"), lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: absolute("/login"), lastModified: now, changeFrequency: "yearly", priority: 0.3 },
   ];
 }

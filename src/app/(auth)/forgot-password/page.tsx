@@ -6,7 +6,10 @@ import { ForgotHelp } from "./forgot-help";
 import { Sticker } from "@/components/sticker";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getT("auth.forgot"))("metaTitle") };
+  return {
+    title: (await getT("auth.forgot"))("metaTitle"),
+    robots: { index: false, follow: true },
+  };
 }
 
 /** No e-mail / SMS codes: the student messages an admin, who resets the password from Admin → Students. */

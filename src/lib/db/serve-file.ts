@@ -28,7 +28,8 @@ export async function serveFile(full: string, opts: { download?: boolean; cache:
       // Files can never run script on our origin (images are sandboxed; PDFs open in the browser's viewer).
       ...(type === "application/pdf" ? { "content-security-policy": "default-src 'none'; object-src 'none'; frame-ancestors 'self'" }
         : { "content-security-policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" }),
-      "cross-origin-resource-policy": "same-origin",
+      "cross-origin-resource-policy": "cross-origin",
+      "access-control-allow-origin": "*",
       "content-disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(name)}`,
     },
   });

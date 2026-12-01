@@ -47,7 +47,7 @@ export function ClassesCarousel({ classes }: { classes: CarouselClass[] }) {
               <motion.div key={(c.id ?? "p") + i} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
                 transition={{ delay: Math.min(i, 4) * 0.08, duration: 0.6 }}
                 className="w-[85%] shrink-0 snap-start sm:w-[46%] lg:w-[31.5%]">
-                <Link href={href} className="group flex h-full flex-col overflow-hidden rounded-[24px] border border-teal-100 bg-white shadow-soft transition duration-300 hover:-translate-y-1.5 hover:border-teal-300 hover:shadow-lift dark:border-white/10 dark:bg-slate-900">
+                <Link href={href} rel={href.startsWith("/dashboard") ? "nofollow" : undefined} className="group flex h-full flex-col overflow-hidden rounded-[24px] border border-teal-100 bg-white shadow-soft transition duration-300 hover:-translate-y-1.5 hover:border-teal-300 hover:shadow-lift dark:border-white/10 dark:bg-slate-900">
                   <div className="flex flex-1 flex-col p-4 sm:p-6">
                     <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider sm:text-[11px]">
                       <span className="whitespace-nowrap rounded-full bg-teal-50 px-2.5 py-1 text-teal-700 dark:bg-teal-500/10 dark:text-teal-300">{tc(`classTypes.${c.type}`)}</span>

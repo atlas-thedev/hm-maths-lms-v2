@@ -26,6 +26,11 @@ export function accessOpen(e: { status: string; access_until?: string | null }, 
   return e.status === "approved" && (!e.access_until || new Date(e.access_until).getTime() > now);
 }
 
+/** Auto-created child enrollment unlocked by a Combo Pack (its fee is already counted on the Combo Pack row). */
+export function isComboChildEnrollment(e: { admin_note?: string | null; amount?: number | string | null }): boolean {
+  return Boolean(e.admin_note?.includes("Combo Pack (")) && (e.amount === null || e.amount === undefined || Number(e.amount) === 0);
+}
+
 /** Whole days until an ISO time (1 during its last day, 0 once passed). */
 export function daysUntil(iso: string, now = Date.now()): number {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - now) / 86_400_000));

@@ -81,7 +81,8 @@ export async function getOwnerDashboard(): Promise<OwnerDashboard> {
              to_char(now() at time zone 'Asia/Colombo', 'YYYY-MM') as cur_month)`;
     const [rev, kpi, top, noSessions, noLink, noRec] = await Promise.all([
       c.query(`select to_char(date_trunc('month', e.reviewed_at at time zone 'Asia/Colombo'), 'YYYY-MM') as m,
-                      coalesce(sum(e.amount), 0)::float8 as total, count(*)::int as n
+                      coalesce(sum(e.amount), 0)::float8 as total,
+                      count(*) filter (where coalesce(e.admin_note, '') not ilike '%Combo Pack (%' or coalesce(e.amount, 0) > 0)::int as n
                  from public.enrollments e
                 where e.status = 'approved'
                   and e.reviewed_at >= (date_trunc('month', now() at time zone 'Asia/Colombo') - interval '5 months') at time zone 'Asia/Colombo'

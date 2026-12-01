@@ -241,27 +241,41 @@ export async function reviewEnrollmentAction(_p: ActionState, fd: FormData): Pro
     // and combo months were never copied to the child classes.)
     const { data: enrollmentRow } = await db
       .from("enrollments")
-      .select("student_id, class_id, month, slip_url, bank_ref, access_until")
+      .select("student_id, class_id, month, slip_url, bank_ref, access_until, admin_note")
       .eq("id", str(fd, "id"))
       .maybeSingle();
 
     if (enrollmentRow) {
       const { data: items } = await db.from("combo_items").select("class_id").eq("combo_id", enrollmentRow.class_id);
       if (items && items.length > 0) {
+        const modeTag = String(enrollmentRow.admin_note ?? "").match(/\[(භෞතිකව:[^\]]+|Online)\]/i)?.[0] ?? "";
+        const childNote = [modeTag, `Combo Pack (${enrollmentRow.class_id})`].filter(Boolean).join(" ");
         for (const item of items) {
-          await db.from("enrollments").upsert(
-            {
-              student_id: enrollmentRow.student_id,
-              class_id: item.class_id,
-              month: enrollmentRow.month,
-              status: "approved",
-              admin_note: `Combo Pack (${enrollmentRow.class_id})`,
-              slip_url: enrollmentRow.slip_url,
-              bank_ref: enrollmentRow.bank_ref,
-              access_until: enrollmentRow.access_until,
-            },
-            { onConflict: "student_id,class_id,month" },
-          );
+          const { data: existingChild } = await db
+            .from("enrollments")
+            .select("id, status, amount")
+            .eq("student_id", enrollmentRow.student_id)
+            .eq("class_id", item.class_id)
+            .eq("month", enrollmentRow.month)
+            .maybeSingle();
+          if (existingChild && existingChild.status === "approved" && Number(existingChild.amount ?? 0) > 0) {
+            await db.from("enrollments").update({ access_until: enrollmentRow.access_until }).eq("id", existingChild.id);
+          } else {
+            await db.from("enrollments").upsert(
+              {
+                student_id: enrollmentRow.student_id,
+                class_id: item.class_id,
+                month: enrollmentRow.month,
+                status: "approved",
+                amount: 0,
+                admin_note: childNote,
+                slip_url: enrollmentRow.slip_url,
+                bank_ref: enrollmentRow.bank_ref,
+                access_until: enrollmentRow.access_until,
+              },
+              { onConflict: "student_id,class_id,month" },
+            );
+          }
         }
       }
     }
@@ -314,10 +328,21 @@ export async function grantAccessAction(_p: ActionState, fd: FormData): Promise<
   const { data: items } = await db.from("combo_items").select("class_id").eq("combo_id", classId);
   if (items && items.length > 0) {
     for (const item of items) {
-      await db.from("enrollments").upsert(
-        { student_id: student.id, class_id: item.class_id, month, status: "approved", amount: 0, admin_note: `Combo Pack (${classId})`, access_until: accessUntil },
-        { onConflict: "student_id,class_id,month" },
-      );
+      const { data: existingChild } = await db
+        .from("enrollments")
+        .select("id, status, amount")
+        .eq("student_id", student.id)
+        .eq("class_id", item.class_id)
+        .eq("month", month)
+        .maybeSingle();
+      if (existingChild && existingChild.status === "approved" && Number(existingChild.amount ?? 0) > 0) {
+        await db.from("enrollments").update({ access_until: accessUntil }).eq("id", existingChild.id);
+      } else {
+        await db.from("enrollments").upsert(
+          { student_id: student.id, class_id: item.class_id, month, status: "approved", amount: 0, admin_note: `Paid at class (cash) · Combo Pack (${classId})`, access_until: accessUntil },
+          { onConflict: "student_id,class_id,month" },
+        );
+      }
     }
   }
 

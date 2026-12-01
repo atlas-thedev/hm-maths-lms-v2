@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Award, BadgeCheck, BarChart3, ChevronRight, Download, FileText, MapPin, Percent, Star, Trophy } from "lucide-react";
+import { Award, BadgeCheck, BarChart3, ChevronRight, Download, FileCheck2, FileText, Globe, MapPin, Percent, Star, Trophy } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { Badge, Card, CardContent, CardHeader, EmptyNote, EmptyState, IconTile, PageHeader, ProgressBar, StatCard, buttonVariants, toneSoft } from "@/components/ui";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion";
@@ -27,6 +27,7 @@ export default async function MyPapersPage() {
   ]);
   const pp = premiumProgress(premium);
   const last = stats?.last ?? null;
+  const lastMarkedPdf = last ? papers.find((p) => p.id === last.paper_id)?.mine?.marked_pdf_path ?? null : null;
   const sat = papers.filter((p) => p.mine).slice(0, 10).reverse();
   const chart = sat.map((p, i) => ({ label: t("paperN", { n: i + 1 }), title: p.title, value: Math.round(pct(p.mine!.marks, p.total_marks)) }));
   const town = profile.town ? tc(`towns.${profile.town}`) : null;
@@ -58,6 +59,16 @@ export default async function MyPapersPage() {
                         <span className="text-muted-foreground">{t("grade")}</span>
                         <span className="font-display text-lg font-bold text-primary">{grade(last.pct)}</span>
                       </div>
+                      {lastMarkedPdf && (
+                        <a
+                          href={`/api/files/answer-sheets?path=${encodeURIComponent(lastMarkedPdf)}&download=1`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={buttonVariants({ size: "sm", className: "w-full justify-center" })}
+                        >
+                          <FileCheck2 className="h-4 w-4" /> Download Marked Paper PDF
+                        </a>
+                      )}
                     </div>
                   </div>
                 </CardContent>
@@ -132,6 +143,15 @@ export default async function MyPapersPage() {
               const mine = p.mine;
               const v = mine ? pct(mine.marks, p.total_marks) : null;
               const rk = mine ? ranks.get(p.id) : undefined;
+              const unlockIso = p.online_opens_at ?? p.physical_ends_at ?? null;
+              const lockedDownload = Boolean(p.online_enabled && unlockIso && Date.now() < new Date(unlockIso).getTime() && profile.role === "student");
+              const canSeeMarksheet = Boolean(
+                !p.online_enabled ||
+                  profile.role !== "student" ||
+                  mine ||
+                  p.submissionStatus === "submitted" ||
+                  p.submissionStatus === "graded"
+              );
               return (
                 <StaggerItem key={p.id}>
                   <Card variant="interactive" padding="md" className="group flex flex-wrap items-center gap-3 sm:gap-4">
@@ -140,6 +160,7 @@ export default async function MyPapersPage() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className="truncate font-semibold group-hover:text-primary">{p.title}</p>
                         <Badge>{tc(`paperTypes.${p.paper_type}`)}</Badge>
+                        {p.online_enabled && <Badge variant="info">Online</Badge>}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">{t("outOf", { total: p.total_marks })}{mine?.remark ? ` · ${mine.remark}` : ""}</p>
                       {rk && (
@@ -149,9 +170,24 @@ export default async function MyPapersPage() {
                         </p>
                       )}
                     </Link>
-                    <div className="flex items-center gap-2">
-                      {file(p.paper_path) && <a href={file(p.paper_path)!} target="_blank" rel="noreferrer" title={t("paperFile")} className={buttonVariants({ variant: "outline", size: "icon-sm" })}><Download /></a>}
-                      {file(p.answers_path) && <a href={file(p.answers_path)!} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm", className: "hidden sm:inline-flex" })}><Download /> {t("answersFile")}</a>}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {mine?.marked_pdf_path && (
+                        <a
+                          href={`/api/files/answer-sheets?path=${encodeURIComponent(mine.marked_pdf_path)}&download=1`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={buttonVariants({ size: "sm" })}
+                        >
+                          <FileCheck2 className="h-3.5 w-3.5" /> Marked PDF
+                        </a>
+                      )}
+                      {!mine && p.online_enabled && !lockedDownload && (
+                        <Link href={`/dashboard/papers/${p.id}`} className={buttonVariants({ size: "sm" })}>
+                          <Globe className="h-3.5 w-3.5" /> {p.submissionStatus === "submitted" ? "Submitted" : "Sit Online"}
+                        </Link>
+                      )}
+                      {!lockedDownload && file(p.paper_path) && <a href={file(p.paper_path)!} target="_blank" rel="noreferrer" title={t("paperFile")} className={buttonVariants({ variant: "outline", size: "icon-sm" })}><Download /></a>}
+                      {canSeeMarksheet && file(p.answers_path) && <a href={file(p.answers_path)!} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm", className: "hidden sm:inline-flex" })}><Download /> {t("answersFile")}</a>}
                       {mine ? (
                         <span className={cn("min-w-[72px] rounded-xl px-3 py-1.5 text-center font-display text-sm font-bold", toneSoft[v! >= 75 ? "success" : v! >= 50 ? "brand" : "warning"])}>
                           {mine.marks}/{p.total_marks}

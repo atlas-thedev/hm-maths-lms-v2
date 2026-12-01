@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/db/admin";
+import { verifyPassword } from "@/lib/db/core";
 import { townKeys } from "@/lib/centers";
 import { getCenters } from "@/lib/settings";
 import type { ActionState } from "@/lib/types";
 import { getT } from "@/i18n/server";
 import { accessOpen, currentMonth, normalizeMobile, shiftMonth } from "@/lib/utils";
+import { clientIp, rateLimit } from "@/lib/security";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -147,4 +149,48 @@ export async function markNotificationsReadAction(): Promise<boolean> {
   const { db } = await requireUser();
   const { error } = await db.rpc("mark_notifications_read", {});
   return !error;
+}
+
+export async function changePasswordAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db, user } = await requireUser();
+  const t = await getT("errors.student");
+  const te = await getT("errors.auth");
+
+  const currentPassword = String(fd.get("current_password") ?? "");
+  const newPassword = String(fd.get("new_password") ?? "");
+  const confirmPassword = String(fd.get("confirm_password") ?? "");
+
+  const ip = await clientIp();
+  if (!rateLimit(`pwd:${user.id}`, 8, 15 * 60 * 1000) || !rateLimit(`pwd:${ip}`, 20, 15 * 60 * 1000)) {
+    return { error: te("tooMany") };
+  }
+
+  if (!currentPassword) {
+    return { error: t("passwordWrong"), fieldErrors: { current_password: t("passwordWrong") } };
+  }
+  if (newPassword.length < 8) {
+    return { error: t("passwordShort"), fieldErrors: { new_password: t("passwordShort") } };
+  }
+  if (newPassword !== confirmPassword) {
+    return { error: t("passwordMismatch"), fieldErrors: { confirm_password: t("passwordMismatch") } };
+  }
+  if (currentPassword === newPassword) {
+    return { error: t("passwordSame"), fieldErrors: { new_password: t("passwordSame") } };
+  }
+
+  let verified = await verifyPassword(user.email, currentPassword);
+  if (!verified && currentPassword.trim() !== currentPassword && currentPassword.trim()) {
+    verified = await verifyPassword(user.email, currentPassword.trim());
+  }
+  if (!verified || verified.id !== user.id) {
+    return { error: t("passwordWrong"), fieldErrors: { current_password: t("passwordWrong") } };
+  }
+
+  const { error } = await db.auth.updateUser({ password: newPassword });
+  if (error) {
+    return { error: t("passwordFailed") };
+  }
+
+  revalidatePath("/dashboard/profile");
+  return { ok: true, message: t("passwordChanged") };
 }

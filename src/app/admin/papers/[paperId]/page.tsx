@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BarChart3, Download, FileText, Medal, Percent, Trophy, Users } from "lucide-react";
+import { ArrowLeft, BarChart3, Download, FileCheck2, FileText, Globe, Medal, Percent, Trophy, Users } from "lucide-react";
 import { isOwnerRole, requireAdmin } from "@/lib/auth";
 import { Badge, Card, CardContent, CardHeader, CardTitle, PageHeader, StatCard, Table, buttonVariants } from "@/components/ui";
 import { colomboToday, grade, pct, type Paper } from "@/lib/papers";
@@ -10,6 +10,7 @@ import { getCenters } from "@/lib/settings";
 import { getFormat, getT } from "@/i18n/server";
 import { cn } from "@/lib/utils";
 import { DeletePaperButton, EditMarkCell, MarksEntry, PaperForm } from "../paper-forms";
+import { SubmissionsPanel, type AdminSubmissionRow } from "./submissions-panel";
 
 export default async function AdminPaperPage({ params }: { params: Promise<{ paperId: string }> }) {
   const { paperId } = await params;
@@ -19,13 +20,27 @@ export default async function AdminPaperPage({ params }: { params: Promise<{ pap
   if (!data) notFound();
   const paper = data as Paper;
   const total = Number(paper.total_marks);
-  const [{ data: marks }, { data: classes }] = await Promise.all([
-    db.from("paper_marks").select("student_id, marks, remark, entered_at, profiles(full_name, student_id, town, school, mobile)")
+  const [{ data: marks }, { data: classes }, { data: rawSubs }] = await Promise.all([
+    db.from("paper_marks").select("student_id, marks, remark, mode, marked_pdf_path, entered_at, profiles(full_name, student_id, town, school, mobile)")
       .eq("paper_id", paperId).order("marks", { ascending: false }),
-    db.from("classes").select("id, title").order("title"),
+    db.from("classes").select("id, title, class_type").neq("class_type", "Combo").eq("is_active", true).order("title"),
+    db.from("paper_submissions").select("*, profiles:student_id(full_name, student_id, town, mobile)")
+      .eq("paper_id", paperId).order("submitted_at", { ascending: true }),
   ]);
-  type Row = { student_id: string; marks: number; remark: string | null; entered_at: string; profiles: Pick<Profile, "full_name" | "student_id" | "town" | "school" | "mobile"> | null };
-  const rows = ((marks ?? []) as unknown as Row[]).map((r) => ({ ...r, marks: Number(r.marks) }));
+  type Row = {
+    student_id: string; marks: number; remark: string | null; mode?: string | null; marked_pdf_path?: string | null; entered_at: string;
+    profiles: Pick<Profile, "full_name" | "student_id" | "town" | "school" | "mobile"> | null;
+  };
+  const rows = ((marks ?? []) as unknown as Row[]).map((r) => ({ ...r, marks: Number(r.marks), mode: (r.mode ?? "physical") as "physical" | "online" }));
+  const statusOrder: Record<string, number> = { submitted: 0, in_progress: 1, graded: 2 };
+  const submissions: AdminSubmissionRow[] = ((rawSubs ?? []) as any[])
+    .map((s) => ({
+      ...s,
+      marks: s.marks === null || s.marks === undefined ? null : Number(s.marks),
+      page_paths: Array.isArray(s.page_paths) ? s.page_paths : [],
+      student: s.profiles ?? null,
+    }))
+    .sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9));
   // Competition ranking (1, 2, 2, 4) – same as the student leaderboard.
   let lastMarks = Number.NaN, lastRank = 0;
   const ranked = rows.map((r, i) => { if (r.marks !== lastMarks) { lastRank = i + 1; lastMarks = r.marks; } return { ...r, rank: lastRank }; });
@@ -42,6 +57,7 @@ export default async function AdminPaperPage({ params }: { params: Promise<{ pap
       <PageHeader title={paper.title} icon={FileText}
         description={[f.date(paper.paper_date), tc(`paperTypes.${paper.paper_type}`), paper.al_year ? tc("alBatch", { year: paper.al_year }) : t("allBatches"), t("outOf", { total })].join(" · ")}>
         {!paper.is_published && <Badge variant="warning" className="h-8 px-3">{t("draft")}</Badge>}
+        {paper.online_enabled && <Badge variant="info" className="h-8 px-3"><Globe className="mr-1 h-3.5 w-3.5" /> Online Enabled</Badge>}
         {file(paper.paper_path) && <a href={file(paper.paper_path)!} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}><Download /> {t("paperFile")}</a>}
         {file(paper.answers_path) && <a href={file(paper.answers_path)!} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}><Download /> {t("answersFile")}</a>}
       </PageHeader>
@@ -55,6 +71,10 @@ export default async function AdminPaperPage({ params }: { params: Promise<{ pap
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0 space-y-6">
+          {(paper.online_enabled || submissions.length > 0) && (
+            <SubmissionsPanel paperId={paper.id} paperTitle={paper.title} totalMarks={total} submissions={submissions} />
+          )}
+
           <Card className="overflow-hidden">
             <div className="border-b bg-gradient-to-r from-accent via-accent/40 to-transparent p-5">
               <h2 className="font-display text-lg font-semibold">{t("entry.title")}</h2>
@@ -78,7 +98,23 @@ export default async function AdminPaperPage({ params }: { params: Promise<{ pap
                         r.rank === 1 ? "bg-gradient-to-br from-medal-gold-from to-medal-gold-to text-white" : r.rank === 2 ? "bg-gradient-to-br from-medal-silver-from to-medal-silver-to text-white" : r.rank === 3 ? "bg-gradient-to-br from-medal-bronze-from to-medal-bronze-to text-white" : "bg-muted text-muted-foreground")}>{r.rank}</span>
                     </td>
                     <td>
-                      <p className="font-medium">{r.profiles?.full_name}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-medium">{r.profiles?.full_name}</p>
+                        {r.mode === "online" ? (
+                          <Badge variant="info" className="px-1.5 py-0 text-[10px]">Online</Badge>
+                        ) : null}
+                        {r.marked_pdf_path ? (
+                          <a
+                            href={`/api/files/answer-sheets?path=${encodeURIComponent(r.marked_pdf_path)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="View Marked PDF"
+                            className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:underline"
+                          >
+                            <FileCheck2 className="h-3 w-3" /> PDF
+                          </a>
+                        ) : null}
+                      </div>
                       <p className="font-mono text-xs text-muted-foreground">{r.profiles?.student_id}{r.remark ? <span className="ml-2 font-sans italic">“{r.remark}”</span> : null}</p>
                     </td>
                     <td className="text-xs">{r.profiles ? tc(`towns.${r.profiles.town}`) : tc("dash")}</td>

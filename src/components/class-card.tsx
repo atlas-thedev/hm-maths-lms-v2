@@ -46,5 +46,5 @@ export async function ClassCard({ cls, href, footer, badge }: { cls: ClassRow; h
       </div>
     </div>
   );
-  return href ? <Link href={href} className="block h-full">{body}</Link> : body;
+  return href ? <Link href={href} rel={href.startsWith("/dashboard") || href.startsWith("/admin") ? "nofollow" : undefined} className="block h-full">{body}</Link> : body;
 }

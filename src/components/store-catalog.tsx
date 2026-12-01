@@ -120,7 +120,7 @@ export async function StoreCatalog({ classes, products, owned, filter, basePath,
           {products.length ? (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {products.map((p) => (
-                <Link key={p.id} href={`/dashboard/store/product/${p.id}`} className={cn(cardVariants({ variant: "interactive" }), "group overflow-hidden")}>
+                <Link key={p.id} href={`/dashboard/store/product/${p.id}`} rel="nofollow" className={cn(cardVariants({ variant: "interactive" }), "group overflow-hidden")}>
                   <div className="relative aspect-[4/3] bg-gradient-brand">
                     {p.image_url ? <Image src={p.image_url} alt={p.title} fill sizes="300px" className="object-cover" /> :
                       <Package className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-white/40" />}
