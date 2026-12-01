@@ -103,7 +103,7 @@ export default async function PublicPaperDetailPage({ params }: { params: Promis
     <PublicShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
 
-      <section className="relative z-10 bg-landing-hero pb-14 pt-28 text-white sm:pb-16 sm:pt-32">
+      <section className="relative z-20 bg-landing-hero pb-8 pt-28 text-white sm:pb-10 sm:pt-32">
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-brand-500/20 blur-3xl" />
         </div>
@@ -153,7 +153,7 @@ export default async function PublicPaperDetailPage({ params }: { params: Promis
       </section>
 
       {/* Full-width PDF + Answers Viewer so a full A4 page fits comfortably */}
-      <div className="container relative -mt-8 space-y-8 pb-20">
+      <div className="container relative space-y-8 pb-20 pt-6">
         {paper.description && (
           <div className="rounded-2xl border border-black/[0.06] bg-white p-5 text-sm leading-relaxed text-slate-700 shadow-soft">
             {paper.description}
