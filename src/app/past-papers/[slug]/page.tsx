@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ArrowLeft, ArrowRight, BookMarked, CheckCircle2, Download, FileText,
+  ArrowLeft, ArrowRight, BookMarked, FileText,
   GraduationCap, Sparkles,
 } from "lucide-react";
 import { PublicShell } from "@/components/landing/public-shell";
@@ -14,6 +14,7 @@ import { absolute, defaultOgImages, jsonLd, OG_IMAGE_URL } from "@/lib/seo";
 import type { PublicPaper } from "@/lib/types";
 import { youtubeId } from "@/lib/youtube";
 import { PaperViewer } from "./paper-viewer";
+import { DownloadPaperButton } from "../download-menu";
 
 export const dynamic = "force-dynamic";
 
@@ -102,8 +103,10 @@ export default async function PublicPaperDetailPage({ params }: { params: Promis
     <PublicShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
 
-      <section className="relative overflow-hidden bg-landing-hero pb-14 pt-28 text-white sm:pb-16 sm:pt-32">
-        <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-brand-500/20 blur-3xl" />
+      <section className="relative z-10 bg-landing-hero pb-14 pt-28 text-white sm:pb-16 sm:pt-32">
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-brand-500/20 blur-3xl" />
+        </div>
         <div className="container relative space-y-3.5">
           <Link
             href="/past-papers"
@@ -138,20 +141,7 @@ export default async function PublicPaperDetailPage({ params }: { params: Promis
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={`/api/public-papers/${paper.id}/download?kind=paper`}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-lg shadow-brand-600/30 transition hover:-translate-y-px hover:bg-brand-500"
-              >
-                <Download className="h-4 w-4" /> {t("downloadPdf")}
-              </a>
-              {paper.marking_pdf_url && (
-                <a
-                  href={`/api/public-papers/${paper.id}/download?kind=marking`}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-bold text-white backdrop-blur transition hover:bg-white/20"
-                >
-                  <CheckCircle2 className="h-4 w-4 text-emerald-300" /> {t("viewerAnswers")}
-                </a>
-              )}
+              <DownloadPaperButton paperId={paper.id} hasAnswers={!!paper.marking_pdf_url} variant="hero" />
               <CopyButton
                 value={pageUrl}
                 label

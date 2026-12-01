@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Columns2, Download, ExternalLink, FileText, Maximize2, PlayCircle } from "lucide-react";
+import { Columns2, Download, ExternalLink, FileText, Maximize2, PlayCircle } from "lucide-react";
 import { buttonVariants } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { DownloadPaperButton } from "../download-menu";
 
 type ViewMode = "split" | "paper" | "answers" | "video";
 
@@ -29,9 +30,9 @@ export function PaperViewer({
   const answersDownloadHref = `/api/public-papers/${paperId}/download?kind=marking`;
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-black/[0.07] bg-white shadow-lift">
+    <div className="rounded-3xl border border-black/[0.07] bg-white shadow-lift">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 bg-slate-50/80 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-t-3xl border-b border-slate-100 bg-slate-50/80 px-4 py-3">
         <div className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-200/70 p-1" role="tablist">
           {markingPdfUrl && (
             <button
@@ -67,10 +68,10 @@ export function PaperViewer({
               onClick={() => setMode("answers")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition",
-                mode === "answers" ? "bg-white text-emerald-700 shadow-sm" : "text-slate-600 hover:text-ink",
+                mode === "answers" ? "bg-white text-ink shadow-sm" : "text-slate-600 hover:text-ink",
               )}
             >
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> {t("viewerAnswers")}
+              <FileText className="h-3.5 w-3.5" /> {t("viewerAnswers")}
             </button>
           )}
           {youtubeVideoId && (
@@ -99,19 +100,14 @@ export function PaperViewer({
             >
               <Maximize2 className="h-3.5 w-3.5" /> {t("openNewTab")}
             </a>
-            <a
-              href={mode === "answers" && markingPdfUrl ? answersDownloadHref : paperDownloadHref}
-              className={buttonVariants({ size: "sm", className: "h-8 gap-1.5 text-xs" })}
-            >
-              <Download className="h-3.5 w-3.5" /> {mode === "answers" ? t("downloadMarking") : t("downloadPdf")}
-            </a>
+            <DownloadPaperButton paperId={paperId} hasAnswers={!!markingPdfUrl} variant="toolbar" />
           </div>
         )}
       </div>
 
       {/* Viewer body */}
       {mode === "video" && youtubeVideoId ? (
-        <div className="aspect-video w-full bg-black">
+        <div className="aspect-video w-full overflow-hidden rounded-b-3xl bg-black">
           <iframe
             src={`https://www.youtube-nocookie.com/embed/${youtubeVideoId}?rel=0`}
             title={title}
@@ -121,14 +117,19 @@ export function PaperViewer({
           />
         </div>
       ) : mode === "split" && markingPdfUrl ? (
-        <div className="grid grid-cols-1 divide-y divide-slate-200 bg-slate-100 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+        <div className="grid grid-cols-1 divide-y divide-slate-200 overflow-hidden rounded-b-3xl bg-slate-100 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
           {/* Left: Question Paper */}
           <div className="flex flex-col">
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 text-xs font-bold text-ink">
               <span className="inline-flex items-center gap-1.5"><FileText className="h-3.5 w-3.5 text-primary" /> {t("viewerPaper")}</span>
-              <a href={paperPdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline">
-                {t("openNewTab")} <ExternalLink className="h-3 w-3" />
-              </a>
+              <div className="flex items-center gap-3">
+                <a href={paperDownloadHref} className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline">
+                  <Download className="h-3 w-3" /> PDF
+                </a>
+                <a href={paperPdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline">
+                  {t("openNewTab")} <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
             </div>
             <iframe
               src={`${paperPdfUrl}#toolbar=1&navpanes=0&view=Fit`}
@@ -139,13 +140,13 @@ export function PaperViewer({
 
           {/* Right: Answers (Marking Scheme) */}
           <div className="flex flex-col">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-emerald-50/70 px-4 py-2 text-xs font-bold text-emerald-900">
-              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> {t("viewerAnswers")}</span>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 text-xs font-bold text-ink">
+              <span className="inline-flex items-center gap-1.5"><FileText className="h-3.5 w-3.5 text-primary" /> {t("viewerAnswers")}</span>
               <div className="flex items-center gap-3">
-                <a href={answersDownloadHref} className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline">
+                <a href={answersDownloadHref} className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline">
                   <Download className="h-3 w-3" /> PDF
                 </a>
-                <a href={markingPdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline">
+                <a href={markingPdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline">
                   {t("openNewTab")} <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
@@ -158,7 +159,7 @@ export function PaperViewer({
           </div>
         </div>
       ) : (
-        <div className="relative bg-slate-100">
+        <div className="relative overflow-hidden rounded-b-3xl bg-slate-100">
           <iframe
             key={mode === "answers" && markingPdfUrl ? markingPdfUrl : paperPdfUrl}
             src={`${mode === "answers" && markingPdfUrl ? markingPdfUrl : paperPdfUrl}#toolbar=1&navpanes=0&view=Fit`}

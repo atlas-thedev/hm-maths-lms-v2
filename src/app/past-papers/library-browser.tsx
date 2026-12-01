@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  ArrowRight, BookMarked, CheckCircle2, Download, Eye, FileText,
+  ArrowRight, BookMarked, Eye, FileText,
   GraduationCap, PlayCircle, RotateCcw, Search,
 } from "lucide-react";
 import { Badge, Button, EmptyState, Input, Select, buttonVariants } from "@/components/ui";
 import type { PublicPaper, PublicPaperCategory, PublicPaperMedium, PublicPaperPart } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { DownloadPaperButton } from "./download-menu";
 
 const CATEGORIES: ("all" | PublicPaperCategory)[] = ["all", "past_paper", "model_paper", "school_term", "provincial_term"];
 
@@ -220,8 +221,8 @@ export function LibraryBrowser({
                 {(p.marking_pdf_url || p.discussion_youtube_url || sizeStr) && (
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
                     {p.marking_pdf_url && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                        <CheckCircle2 className="h-3 w-3" /> {t("markingBadge")}
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                        <FileText className="h-3 w-3" /> {t("markingBadge")}
                       </span>
                     )}
                     {p.discussion_youtube_url && (
@@ -236,28 +237,14 @@ export function LibraryBrowser({
                 )}
 
                 {/* Actions */}
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5">
+                <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3.5">
                   <Link
                     href={`/past-papers/${p.slug}`}
                     className={buttonVariants({ variant: "outline", size: "sm", className: "flex-1 gap-1.5 text-xs" })}
                   >
                     <Eye className="h-3.5 w-3.5" /> {t("preview")}
                   </Link>
-                  <a
-                    href={`/api/public-papers/${p.id}/download?kind=paper`}
-                    className={buttonVariants({ size: "sm", className: "flex-1 gap-1.5 text-xs" })}
-                  >
-                    <Download className="h-3.5 w-3.5" /> {t("downloadPdf")}
-                  </a>
-                  {p.marking_pdf_url && (
-                    <a
-                      href={`/api/public-papers/${p.id}/download?kind=marking`}
-                      title={t("downloadMarking")}
-                      className={buttonVariants({ variant: "soft", size: "sm", className: "gap-1 text-xs" })}
-                    >
-                      <FileText className="h-3.5 w-3.5" /> {t("markingShort")}
-                    </a>
-                  )}
+                  <DownloadPaperButton paperId={p.id} hasAnswers={!!p.marking_pdf_url} variant="card" />
                 </div>
               </article>
             );
