@@ -23,7 +23,7 @@ import { asService } from "@/lib/db/pg";
 import { qrSvg } from "@/lib/qr";
 import { getFormat, getT } from "@/i18n/server";
 import type { Profile } from "@/lib/types";
-import { cn, formatLKR, initials, whatsappLink } from "@/lib/utils";
+import { cn, formatLKR, initials, isComboChildEnrollment, whatsappLink } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, Badge, buttonVariants, Table, EmptyState } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
 import { WhatsAppIcon } from "@/components/brand-icons";
@@ -78,48 +78,48 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
   const isOwner = isOwnerRole(adminProfile.role);
   const [t, tc, f] = await Promise.all([getT("admin.students"), getT("common"), getFormat()]);
 
-  // 1. Fetch Student Profile
-  const { data } = await db.from("profiles").select("*").eq("id", studentId).maybeSingle();
+  // Fetch everything that only needs the id at the same time (was a 5-step serial waterfall).
+  const [{ data }, history, qr] = await Promise.all([
+    db.from("profiles").select("*").eq("id", studentId).maybeSingle(),
+    // One pooled connection / transaction for all three history queries.
+    asService(async (c) => {
+      const enrollments = (await c.query(
+        `select e.id, e.month, e.status, e.slip_url, e.bank_ref, e.admin_note, e.amount, e.created_at,
+                c.title as class_title, c.fee as class_fee
+           from public.enrollments e
+           left join public.classes c on c.id = e.class_id
+          where e.student_id = $1
+          order by e.month desc, e.created_at desc`, [studentId])).rows as EnrollmentRow[];
+      const attendance = (await c.query(
+        `select a.day::text as day, a.scanned_at, a.method, c.title as class_title
+           from public.attendance a
+           left join public.classes c on c.id = a.class_id
+          where a.student_id = $1
+          order by a.day desc, a.scanned_at desc
+          limit 50`, [studentId])).rows as AttendanceRow[];
+      const paperMarks = (await c.query(
+        `select pa.id, pa.title, pa.paper_date::text as date, pa.total_marks::float8 as total, m.marks::float8 as marks, m.remark
+           from public.paper_marks m
+           join public.papers pa on pa.id = m.paper_id
+          where m.student_id = $1
+          order by pa.paper_date desc, pa.created_at desc
+          limit 30`, [studentId])).rows as PaperMarkRow[];
+      return { enrollments, attendance, paperMarks };
+    }),
+    qrSvg(studentId),
+  ]);
   const student = data as Profile | null;
   if (!student) notFound();
+  const { enrollments, attendance, paperMarks } = history;
 
-  // 2. Fetch Avatar Signed URL & QR SVG
-  const [avatarRes, qr] = await Promise.all([
+  // Signed URLs for avatar + bank slips, in parallel.
+  const slipPaths = enrollments.map((e) => e.slip_url).filter(Boolean) as string[];
+  const [avatarRes, slipsRes] = await Promise.all([
     student.avatar_path ? db.storage.from("avatars").createSignedUrl(student.avatar_path, 3600) : null,
-    qrSvg(student.id),
+    slipPaths.length ? db.storage.from("bank-slips").createSignedUrls(slipPaths, 3600) : null,
   ]);
   const photoUrl = avatarRes?.data?.signedUrl ?? null;
-
-  // 3. Fetch Enrollments
-  const enrollments = await asService(async (c) => (await c.query(
-    `select e.id, e.month, e.status, e.slip_url, e.bank_ref, e.admin_note, e.amount, e.created_at,
-            c.title as class_title, c.fee as class_fee
-       from public.enrollments e
-       left join public.classes c on c.id = e.class_id
-      where e.student_id = $1
-      order by e.month desc, e.created_at desc`, [studentId])).rows as EnrollmentRow[]);
-
-  const slipPaths = enrollments.map((e) => e.slip_url).filter(Boolean) as string[];
-  const signedSlips = slipPaths.length ? (await db.storage.from("bank-slips").createSignedUrls(slipPaths, 3600)).data ?? [] : [];
-  const slipMap = new Map(signedSlips.map((x) => [x.path, x.signedUrl]));
-
-  // 4. Fetch Attendance History
-  const attendance = await asService(async (c) => (await c.query(
-    `select a.day::text as day, a.scanned_at, a.method, c.title as class_title
-       from public.attendance a
-       left join public.classes c on c.id = a.class_id
-      where a.student_id = $1
-      order by a.day desc, a.scanned_at desc
-      limit 50`, [studentId])).rows as AttendanceRow[]);
-
-  // 5. Fetch Paper Marks
-  const paperMarks = await asService(async (c) => (await c.query(
-    `select pa.id, pa.title, pa.paper_date::text as date, pa.total_marks::float8 as total, m.marks::float8 as marks, m.remark
-       from public.paper_marks m
-       join public.papers pa on pa.id = m.paper_id
-      where m.student_id = $1
-      order by pa.paper_date desc, pa.created_at desc
-      limit 30`, [studentId])).rows as PaperMarkRow[]);
+  const slipMap = new Map((slipsRes?.data ?? []).map((x) => [x.path, x.signedUrl]));
 
   // Derived calculations
   const approvedEnrollments = enrollments.filter((e) => e.status === "approved").length;
@@ -419,7 +419,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
                         )}
                       </td>
                       <td className="whitespace-nowrap font-mono text-xs font-semibold">
-                        {e.amount !== null ? formatLKR(e.amount) : e.class_fee ? formatLKR(e.class_fee) : tc("dash")}
+                        {isComboChildEnrollment(e) ? tc("classTypes.Combo") : e.amount !== null ? formatLKR(e.amount) : e.class_fee ? formatLKR(e.class_fee) : tc("dash")}
                       </td>
                       <td className="text-xs">
                         {slipUrl ? (
