@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, CalendarClock, CalendarDays, CheckCircle2, Circle, Clock, Eye, FileText, LayoutDashboard,
+  AlertTriangle, ArrowLeft, ArrowRight, CalendarClock, CalendarDays, CheckCircle2, Circle, Clock, Eye, FileText, Film, LayoutDashboard,
   Link2, PlayCircle, Radio, Receipt, Settings2, ShieldAlert, Users, type LucideIcon,
 } from "lucide-react";
 import { requireOwner } from "@/lib/auth";
@@ -18,7 +18,6 @@ import { formatDuration, livePlatform } from "@/lib/schedule";
 import { CancelSessionButton, ClassForm, DeleteButton, GenerateSessionsForm, LessonForm } from "../../forms";
 import { deleteClassAction } from "../../actions";
 import { LessonList } from "./lesson-list";
-import { RecordingUnlocksPanel } from "../recording-unlocks-panel";
 import { getFormat, getScheduleLabel, getT } from "@/i18n/server";
 
 const TABS = ["overview", "sessions", "content", "students", "settings"] as const;
@@ -44,7 +43,7 @@ export default async function AdminClassPage({ params, searchParams }: {
   const { classId } = await params;
   const sp = await searchParams;
   const { db } = await requireOwner();
-  const [t, tc, f, sched] = await Promise.all([getT("admin.class"), getT("common"), getFormat(), getScheduleLabel()]);
+  const [t, tc, tru, f, sched] = await Promise.all([getT("admin.class"), getT("common"), getT("admin.recordingUnlocks"), getFormat(), getScheduleLabel()]);
   const [{ data: cls }, { data: lessonData }, { data: def }, { data: linkRows }, { data: classesData }, { data: comboItemRows }, { data: enrollData }, { data: classPapersData }, { data: unlockRows }] = await Promise.all([
     db.from("classes").select("*").eq("id", classId).maybeSingle(),
     db.from("lessons").select("*").eq("class_id", classId).order("month", { ascending: false }).order("live_start_time", { ascending: true, nullsFirst: false }).order("week_number").order("sort_order"),
@@ -316,23 +315,40 @@ export default async function AdminClassPage({ params, searchParams }: {
       {tab === "students" && <StudentsTab />}
 
       {tab === "settings" && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <Card className="min-w-0"><CardHeader><CardTitle className="text-base">{t("details")}</CardTitle></CardHeader>
-              <CardContent><ClassForm cls={c} defaultLiveUrl={defaultLink} availableClasses={availableClasses} initialComboItemIds={initialComboItemIds} /></CardContent></Card>
-            <div className="space-y-4 xl:sticky xl:top-24 xl:h-fit">
-              <Card className="border-destructive/30">
-                <CardHeader icon={ShieldAlert} title={t("danger")} description={t("dangerHint")} />
-                <CardContent><DeleteButton action={deleteClassAction} id={classId} label={t("delete")} confirm={t("deleteConfirm")} /></CardContent>
-              </Card>
-            </div>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <Card className="min-w-0"><CardHeader><CardTitle className="text-base">{t("details")}</CardTitle></CardHeader>
+            <CardContent><ClassForm cls={c} defaultLiveUrl={defaultLink} availableClasses={availableClasses} initialComboItemIds={initialComboItemIds} /></CardContent></Card>
+          <div className="space-y-4 xl:sticky xl:top-24 xl:h-fit">
+            <Card>
+              <CardHeader icon={Film} title={tru("title")} />
+              <CardContent className="space-y-3">
+                {classUnlocks.filter((r) => r.is_active && (!r.expires_at || new Date(r.expires_at).getTime() > now)).length ? (
+                  <ul className="space-y-2">
+                    {classUnlocks
+                      .filter((r) => r.is_active && (!r.expires_at || new Date(r.expires_at).getTime() > now))
+                      .map((r) => (
+                        <li key={r.id} className="rounded-xl border border-border/80 bg-muted/25 p-2.5 text-xs dark:border-white/10">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-foreground">{r.note || (r.class_id ? c.title : tru("allClasses"))}</span>
+                            <Badge variant="success">{tru("statusActive")}</Badge>
+                          </div>
+                          <p className="mt-1 text-muted-foreground">{r.paid_months.map((m) => f.month(m)).join(", ")}</p>
+                        </li>
+                      ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{tru("noneForClass")}</p>
+                )}
+                <Link href="/admin/classes?tab=unlocks" className={buttonVariants({ variant: "outline", size: "sm", className: "w-full" })}>
+                  {tru("manageLink")} <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </CardContent>
+            </Card>
+            <Card className="border-destructive/30">
+              <CardHeader icon={ShieldAlert} title={t("danger")} description={t("dangerHint")} />
+              <CardContent><DeleteButton action={deleteClassAction} id={classId} label={t("delete")} confirm={t("deleteConfirm")} /></CardContent>
+            </Card>
           </div>
-          <RecordingUnlocksPanel
-            rules={classUnlocks}
-            classes={[{ id: c.id, title: c.title }]}
-            fixedClassId={c.id}
-            thisMonth={thisMonth}
-          />
         </div>
       )}
     </div>

@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, Film, Plus } from "lucide-react";
 import { isOwnerRole, requireAdmin } from "@/lib/auth";
 import { ClassCard } from "@/components/class-card";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { Badge, EmptyState, PageHeader, TabNav, buttonVariants, type TabNavItem } from "@/components/ui";
 import type { ClassRow, RecordingUnlock } from "@/lib/types";
 import { currentMonth } from "@/lib/utils";
 import { getT } from "@/i18n/server";
@@ -14,7 +12,8 @@ export async function generateMetadata() {
   return { title: (await getT("admin.nav"))("classes") };
 }
 
-export default async function AdminClassesPage() {
+export default async function AdminClassesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const sp = await searchParams;
   const { db, profile } = await requireAdmin();
   const isOwner = isOwnerRole(profile.role);
   const t = await getT("admin.classes");
@@ -24,32 +23,42 @@ export default async function AdminClassesPage() {
   ]);
   const classes = (data ?? []) as ClassRow[];
   const unlocks = (unlockRows ?? []) as RecordingUnlock[];
-  return (
-    <div className="space-y-8">
-      <div>
-        <PageHeader title={t("title")} description={t("subtitle")}>
-          {isOwner ? <Link href="/admin/classes/new" className={buttonVariants()}><Plus /> {t("new")}</Link> : null}
-        </PageHeader>
-        {!classes.length ? (
-          <EmptyState icon={BookOpen} title={t("empty")} description={t("emptyText")}>
-            {isOwner ? <Link href="/admin/classes/new" className={buttonVariants({ size: "sm" })}>{t("create")}</Link> : null}
-          </EmptyState>
-        ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {classes.map((c) => (
-              <div key={c.id} className={c.is_active ? "" : "opacity-60"}>
-                <ClassCard cls={c} href={isOwner ? `/admin/classes/${c.id}` : undefined} footer={c.is_active ? <Badge variant="success">{t("active")}</Badge> : <Badge variant="secondary">{t("hidden")}</Badge>} />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+  const nowMs = Date.now();
+  const activeUnlocks = unlocks.filter((r) => r.is_active && (!r.expires_at || new Date(r.expires_at).getTime() > nowMs)).length;
+  const tab = sp.tab === "unlocks" ? "unlocks" : "classes";
 
-      <RecordingUnlocksPanel
-        rules={unlocks}
-        classes={classes.map((c) => ({ id: c.id, title: c.title }))}
-        thisMonth={currentMonth()}
-      />
+  const tabs: TabNavItem[] = [
+    { href: "/admin/classes", label: t("tabClasses"), iconNode: <BookOpen className="h-4 w-4" />, badge: classes.length },
+    { href: "/admin/classes?tab=unlocks", label: t("tabUnlocks"), iconNode: <Film className="h-4 w-4" />, badge: activeUnlocks },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title={t("title")} description={t("subtitle")}>
+        {isOwner ? <Link href="/admin/classes/new" className={buttonVariants()}><Plus /> {t("new")}</Link> : null}
+      </PageHeader>
+
+      <TabNav items={tabs} current={tab === "unlocks" ? "/admin/classes?tab=unlocks" : "/admin/classes"} label={t("title")} />
+
+      {tab === "unlocks" ? (
+        <RecordingUnlocksPanel
+          rules={unlocks}
+          classes={classes.map((c) => ({ id: c.id, title: c.title }))}
+          thisMonth={currentMonth()}
+        />
+      ) : !classes.length ? (
+        <EmptyState icon={BookOpen} title={t("empty")} description={t("emptyText")}>
+          {isOwner ? <Link href="/admin/classes/new" className={buttonVariants({ size: "sm" })}>{t("create")}</Link> : null}
+        </EmptyState>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {classes.map((c) => (
+            <div key={c.id} className={c.is_active ? "" : "opacity-60"}>
+              <ClassCard cls={c} href={isOwner ? `/admin/classes/${c.id}` : undefined} footer={c.is_active ? <Badge variant="success">{t("active")}</Badge> : <Badge variant="secondary">{t("hidden")}</Badge>} />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
