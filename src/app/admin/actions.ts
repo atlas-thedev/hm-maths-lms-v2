@@ -633,3 +633,69 @@ export async function updateEventAction(_p: ActionState, fd: FormData): Promise<
   revalidatePath("/dashboard/events");
   return { ok: true, message: await m(`event.${op === "delete" ? "deleted" : op === "publish" ? "published" : "hidden"}`) };
 }
+
+// ────────────────────── Past-recordings unlocks ──────────────────────
+
+export async function saveRecordingUnlockAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db, profile } = await requireAdmin();
+  const rawClass = optStr(fd, "class_id");
+  const class_id = rawClass && rawClass !== "all" ? rawClass : null;
+  if (class_id && !UUID_RE.test(class_id)) return { error: await m("recordingUnlock.invalidClass") };
+
+  const paid_months = [...new Set(fd.getAll("paid_months").map((v) => String(v).trim()).filter((v) => MONTH_RE.test(v)))].sort().reverse();
+  if (!paid_months.length || paid_months.length > 24) return { error: await m("recordingUnlock.monthsRequired") };
+
+  const from_month = optStr(fd, "from_month");
+  if (from_month && !MONTH_RE.test(from_month)) return { error: await m("recordingUnlock.invalidFromMonth") };
+
+  const expiresDate = optStr(fd, "expires_on");
+  let expires_at: string | null = null;
+  if (expiresDate) {
+    if (!DATE_RE.test(expiresDate)) return { error: await m("recordingUnlock.invalidExpiry") };
+    expires_at = colomboLocalToISO(`${expiresDate}T23:59`);
+    if (!expires_at) return { error: await m("recordingUnlock.invalidExpiry") };
+  }
+
+  const noteRaw = optStr(fd, "note");
+  const note = noteRaw ? noteRaw.slice(0, 120) : null;
+
+  const { data, error } = await db.from("recording_unlocks")
+    .insert({ class_id, paid_months, from_month, expires_at, note, is_active: true, created_by: profile.id })
+    .select("id").single();
+  if (error) return fail(error, await m("fail.saveRecordingUnlock"));
+
+  const { recordAuditLog } = await import("@/lib/settings");
+  await recordAuditLog({
+    actorId: profile.id, actorName: profile.full_name, actorRole: profile.role,
+    category: "settings", action: "recording_unlock_create", targetId: data?.id ?? null,
+    summary: `Unlocked past recordings for ${paid_months.join(", ")} payers (${class_id ? "single class" : "all classes"})`,
+    details: { class_id, paid_months, from_month, expires_at, note },
+  });
+
+  revalidatePath("/admin/classes", "layout");
+  revalidatePath("/dashboard/classes", "layout");
+  return { ok: true, message: await m("recordingUnlock.created") };
+}
+
+export async function updateRecordingUnlockAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { db, profile } = await requireAdmin();
+  const id = str(fd, "id");
+  const op = str(fd, "op");
+  if (!UUID_RE.test(id) || !["activate", "pause", "delete"].includes(op)) return { error: await m("recordingUnlock.invalid") };
+
+  const { error } = op === "delete"
+    ? await db.from("recording_unlocks").delete().eq("id", id)
+    : await db.from("recording_unlocks").update({ is_active: op === "activate" }).eq("id", id);
+  if (error) return fail(error, await m("fail.saveRecordingUnlock"));
+
+  const { recordAuditLog } = await import("@/lib/settings");
+  await recordAuditLog({
+    actorId: profile.id, actorName: profile.full_name, actorRole: profile.role,
+    category: "settings", action: `recording_unlock_${op}`, targetId: id,
+    summary: `Past-recordings unlock rule: ${op}`,
+  });
+
+  revalidatePath("/admin/classes", "layout");
+  revalidatePath("/dashboard/classes", "layout");
+  return { ok: true, message: await m(`recordingUnlock.${op === "delete" ? "deleted" : op === "activate" ? "activated" : "paused"}`) };
+}

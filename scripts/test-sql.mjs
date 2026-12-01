@@ -854,5 +854,77 @@ await q(`delete from public.support_conversations where id=$1`, [conversation]);
 assert.equal((await q(`select count(*)::int as n from public.support_messages where conversation_id=$1`, [conversation]))[0].n, 0);
 console.log("✓ 0030: chat tables are private, validated, redeploy-safe and cascade on deletion");
 
+// ---- 0041: past-recordings unlock rules (e.g. Nov/Dec payers watch all earlier recordings)
+const sql41 = readFileSync(new URL("../db/migrations/0041_recording_unlocks.sql", import.meta.url), "utf8");
+await db.exec(sql41); await db.exec(sql41); // idempotent re-run
+{
+  const STAFF = "00000000-0000-0000-0000-00000000000c";
+  await q(`insert into auth.users values ($1,'staff41@hmmaths.lk','{"full_name":"Class Admin"}')`, [STAFF]);
+  await q(`update public.profiles set role='admin', student_id=null where id=$1`, [STAFF]);
+
+  const [c1] = await as(OWNER, () => q(`insert into public.classes (title, class_type, fee, is_active) values ('2027 Theory RU','Theory',3000,true) returning id`));
+  const [c2] = await as(OWNER, () => q(`insert into public.classes (title, class_type, fee, is_active) values ('2027 Paper RU','Paper Class',2000,true) returning id`));
+  const [cb] = await as(OWNER, () => q(`insert into public.classes (title, class_type, fee, is_active) values ('2027 Combo RU','Combo',4500,true) returning id`));
+  await as(OWNER, () => q(`insert into public.combo_items (combo_id, class_id) values ($1,$2)`, [cb.id, c2.id]));
+
+  for (const m of ["2026-09", "2026-10", "2026-11", "2026-12"]) {
+    await as(OWNER, () => q(`insert into public.lessons (class_id, month, title, youtube_url) values ($1,$2,$3,'https://youtu.be/dQw4w9WgXcQ')`, [c1.id, m, `L-${m}`]));
+  }
+  await as(OWNER, () => q(`insert into public.lessons (class_id, month, title, youtube_url) values ($1,'2026-10','C2-Oct','https://youtu.be/dQw4w9WgXcQ')`, [c2.id]));
+
+  // S1 pays C1 for 2026-12; S2 has no C1 enrollment yet
+  const [eS1Dec] = await as(OWNER, () => q(`insert into public.enrollments (student_id,class_id,month,status,access_until) values ($1,$2,'2026-12','approved', now() + interval '40 days') returning id`, [S1, c1.id]));
+
+  const c1MonthsFor = async (uid) => (await as(uid, () => q(`select month from public.lessons where class_id=$1 order by month`, [c1.id]))).map((r) => r.month);
+
+  // Before any rule: S1 only sees 2026-12; S2 sees none
+  assert.deepEqual(await c1MonthsFor(S1), ["2026-12"]);
+  assert.deepEqual(await c1MonthsFor(S2), []);
+
+  // Validation & RLS: student blocked, bad month array blocked, regular admin allowed
+  await fails(as(S1, () => q(`insert into public.recording_unlocks (paid_months, note) values (array['2026-12'],'hack')`)), "student creating recording unlock rule");
+  await fails(as(STAFF, () => q(`insert into public.recording_unlocks (paid_months) values (array[]::text[])`)), "empty paid_months");
+  await fails(as(STAFF, () => q(`insert into public.recording_unlocks (paid_months) values (array['2026-13'])`)), "invalid month in paid_months");
+
+  // Regular admin creates All-classes rule for Nov & Dec payers
+  const [rule] = await as(STAFF, () => q(`insert into public.recording_unlocks (class_id, paid_months, note, created_by) values (null, array['2026-11','2026-12'], 'December offer', $1) returning id`, [STAFF]));
+  assert.deepEqual(await c1MonthsFor(S1), ["2026-09", "2026-10", "2026-11", "2026-12"]);
+  assert.equal((await as(S1, () => q(`select public.can_read_class_file($1) as ok`, [`${c1.id}/2026-10/tute.pdf`])))[0].ok, true);
+  assert.equal((await as(S1, () => q(`select count(*)::int as n from public.lessons where class_id=$1`, [c2.id])))[0].n, 0, "doesn't unlock classes student never paid for");
+  assert.deepEqual(await c1MonthsFor(S2), []);
+  assert.equal((await as(S1, () => q(`select count(*)::int as n from public.recording_unlocks`)))[0].n, 1);
+
+  // from_month limits how far back it opens
+  await as(STAFF, () => q(`update public.recording_unlocks set from_month='2026-10' where id=$1`, [rule.id]));
+  assert.deepEqual(await c1MonthsFor(S1), ["2026-10", "2026-11", "2026-12"]);
+
+  // S2 pays November -> opens October (earlier than Nov, >= from_month), NOT December!
+  await as(OWNER, () => q(`insert into public.enrollments (student_id,class_id,month,status,access_until) values ($1,$2,'2026-11','approved', now() + interval '40 days')`, [S2, c1.id]));
+  assert.deepEqual(await c1MonthsFor(S2), ["2026-10", "2026-11"]);
+
+  // Combo payer (S2 pays Combo containing C2 for 2026-12) -> unlocks C2's 2026-10 recording
+  await as(OWNER, () => q(`insert into public.enrollments (student_id,class_id,month,status,access_until) values ($1,$2,'2026-12','approved', now() + interval '40 days')`, [S2, cb.id]));
+  assert.equal((await as(S2, () => q(`select count(*)::int as n from public.lessons where class_id=$1 and month='2026-10'`, [c2.id])))[0].n, 1);
+
+  // Expired enrollment revokes past recordings too
+  await q(`update public.enrollments set access_until = now() - interval '1 hour' where id=$1`, [eS1Dec.id]);
+  assert.deepEqual(await c1MonthsFor(S1), []);
+  await q(`update public.enrollments set access_until = now() + interval '40 days' where id=$1`, [eS1Dec.id]);
+
+  // Deactivating or expiring the rule closes past recordings and hides rule from students
+  await as(STAFF, () => q(`update public.recording_unlocks set is_active=false where id=$1`, [rule.id]));
+  assert.deepEqual(await c1MonthsFor(S1), ["2026-12"]);
+  assert.equal((await as(S1, () => q(`select count(*)::int as n from public.recording_unlocks`)))[0].n, 0);
+  assert.equal((await as(STAFF, () => q(`select count(*)::int as n from public.recording_unlocks`)))[0].n, 1);
+
+  await as(STAFF, () => q(`update public.recording_unlocks set is_active=true, expires_at = now() - interval '1 minute' where id=$1`, [rule.id]));
+  assert.deepEqual(await c1MonthsFor(S1), ["2026-12"]);
+
+  // Regular admin deletes rule
+  await as(STAFF, () => q(`delete from public.recording_unlocks where id=$1`, [rule.id]));
+  assert.equal((await as(STAFF, () => q(`select count(*)::int as n from public.recording_unlocks`)))[0].n, 0);
+  console.log("✓ 0041: past-recordings unlock rules work for Dec/Nov payers, Combos, tute PDFs, from_month, expiry & regular admins");
+}
+
 console.log("\nALL SQL TESTS PASSED");
 process.exit(0);

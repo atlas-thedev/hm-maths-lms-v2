@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, CalendarClock, Clock, FileText, IdCard, Laptop, MapPin, PlayCircle, Radio } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarClock, Clock, FileText, Film, IdCard, Laptop, MapPin, PlayCircle, Radio } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getMyEnrollments, liveWindow } from "@/lib/data";
 import { ClassBanner } from "@/components/class-banner";
@@ -38,14 +38,31 @@ export default async function MyClassesPage({ searchParams }: { searchParams: Pr
   const now = Date.now();
   const thisMonth = currentMonth();
 
+  const openPaidMonthsByClass = new Map<string, Set<string>>();
+  for (const e of paid) {
+    if (!accessOpen(e, now)) continue;
+    const s = openPaidMonthsByClass.get(e.class_id) ?? new Set<string>();
+    s.add(e.month);
+    openPaidMonthsByClass.set(e.class_id, s);
+  }
+
   const cards = paid.map((e) => {
     const ls = lessons.filter((l) => l.class_id === e.class_id && l.month === e.month);
     const sessions = ls.map((l) => ({ l, w: liveWindow(l, e.classes!.duration_minutes, now) })).filter((x) => x.w && !x.w.ended && !x.w.cancelled)
       .sort((a, b) => a.w!.startISO.localeCompare(b.w!.startISO));
     const open = accessOpen(e, now);
+    const paidMonthsForClass = openPaidMonthsByClass.get(e.class_id);
+    const extraPastMonths = open
+      ? new Set(
+          lessons
+            .filter((l) => l.class_id === e.class_id && l.month < e.month && !paidMonthsForClass?.has(l.month))
+            .map((l) => l.month),
+        ).size
+      : 0;
     return {
       e, open, left: open && e.access_until ? daysUntil(e.access_until, now) : null,
       recordings: ls.filter((l) => l.youtube_url).length, tutes: ls.filter((l) => l.tute_pdf_url).length,
+      extraPastMonths,
       liveNow: open ? sessions.find((x) => x.w!.open) ?? null : null, next: open ? sessions[0] ?? null : null,
     };
   }).sort((a, b) => Number(!!b.liveNow) - Number(!!a.liveNow) || Number(b.open) - Number(a.open)
@@ -83,7 +100,7 @@ export default async function MyClassesPage({ searchParams }: { searchParams: Pr
               labels={Object.fromEntries(months.map((m) => [m, f.month(m)]))} />
           )}
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="class-grid">
-            {shown.map(({ e, open, left, recordings, tutes, liveNow, next }) => {
+            {shown.map(({ e, open, left, recordings, tutes, extraPastMonths, liveNow, next }) => {
               const cls = e.classes!;
               const href = open ? `/dashboard/classes/${e.class_id}?month=${e.month}` : `/dashboard/store/class/${e.class_id}?month=${e.month}`;
               const online = !cls.town || cls.town === "Online";
@@ -104,6 +121,12 @@ export default async function MyClassesPage({ searchParams }: { searchParams: Pr
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge>{tc(`classTypes.${cls.class_type}`)}</Badge>
                       <Badge variant="secondary">{f.month(e.month)}</Badge>
+                      {extraPastMonths > 0 && (
+                        <Badge variant="success" className="gap-1">
+                          <Film className="h-3 w-3" />
+                          {extraPastMonths === 1 ? t("month.pastUnlockedOne") : t("month.pastUnlocked", { n: extraPastMonths })}
+                        </Badge>
+                      )}
                     </div>
                     <h3 className="line-clamp-2 font-display font-semibold leading-snug group-hover:text-primary">
                       {/* The whole card opens the month's recordings; the Join button sits above this link. */}

@@ -10,7 +10,7 @@ export async function getMyEnrollments(db: DbClient, uid: string) {
   return (data ?? []) as EnrollmentWithClass[];
 }
 
-/** Class + the months this user may open (all lesson months for free classes / admins). */
+/** Class + the months this user may open (all lesson months for free classes / admins, plus unlocked past months). */
 export async function getClassAccess(db: DbClient, uid: string, classId: string, isAdmin: boolean) {
   const { data: cls } = await db.from("classes").select("*").eq("id", classId).maybeSingle();
   if (!cls) return null;
@@ -23,26 +23,45 @@ export async function getClassAccess(db: DbClient, uid: string, classId: string,
     }
   }
   let months: string[];
+  let paidMonths: string[] = [];
+  let unlockedMonths: string[] = [];
+  let unlockNote: string | null = null;
   if (c.is_free || isAdmin) {
     const { data } = await db.from("lessons").select("month").in("class_id", targetClassIds);
     months = [...new Set((data ?? []).map((r) => r.month as string))];
+    paidMonths = [...months];
   } else {
     // Only months whose access hasn't run out (same rule as has_class_access in the database).
     const stillOpen = `access_until.is.null,access_until.gt."${new Date().toISOString()}"`;
-    const { data } = await db.from("enrollments").select("month").eq("student_id", uid).in("class_id", targetClassIds).eq("status", "approved").or(stillOpen);
-    months = [...new Set((data ?? []).map((r) => r.month as string))];
-    // Also check if student has access via an approved parent combo pack
-    const { data: comboLinks } = await db.from("combo_items").select("combo_id").eq("class_id", classId);
-    if (comboLinks && comboLinks.length > 0) {
-      const comboIds = comboLinks.map((x) => x.combo_id as string);
+    const [{ data }, { data: comboLinks }, { data: lessonRows }, { data: unlockRules }] = await Promise.all([
+      db.from("enrollments").select("month").eq("student_id", uid).in("class_id", targetClassIds).eq("status", "approved").or(stillOpen),
+      db.from("combo_items").select("combo_id").eq("class_id", classId),
+      // RLS on lessons uses has_class_access(), so this returns paid months + any past months unlocked via recording_unlocks.
+      db.from("lessons").select("month").in("class_id", targetClassIds),
+      db.from("recording_unlocks").select("class_id, paid_months, from_month, note").order("created_at", { ascending: false }),
+    ]);
+    let paidSet = new Set((data ?? []).map((r) => r.month as string));
+    const comboIds = (comboLinks ?? []).map((x) => x.combo_id as string);
+    if (comboIds.length > 0) {
       const { data: comboEnrollments } = await db.from("enrollments").select("month").eq("student_id", uid).in("class_id", comboIds).eq("status", "approved").or(stillOpen);
-      if (comboEnrollments && comboEnrollments.length > 0) {
-        months = [...new Set([...months, ...comboEnrollments.map((r) => r.month as string)])];
-      }
+      for (const r of comboEnrollments ?? []) paidSet.add(r.month as string);
+    }
+    const accessibleLessonMonths = [...new Set((lessonRows ?? []).map((r) => r.month as string))];
+    paidMonths = [...paidSet].sort().reverse();
+    unlockedMonths = accessibleLessonMonths.filter((m) => !paidSet.has(m)).sort().reverse();
+    months = [...new Set([...paidMonths, ...unlockedMonths])];
+    if (unlockedMonths.length > 0 && unlockRules && unlockRules.length > 0) {
+      const relevantClassIds = new Set([...targetClassIds, ...comboIds]);
+      const match = (unlockRules as { class_id: string | null; paid_months: string[]; note: string | null }[]).find(
+        (r) =>
+          (r.class_id === null || relevantClassIds.has(r.class_id)) &&
+          r.paid_months.some((pm) => paidSet.has(pm)),
+      );
+      unlockNote = match?.note ?? null;
     }
   }
   months.sort().reverse();
-  return { cls: c, months, targetClassIds };
+  return { cls: c, months, paidMonths, unlockedMonths, unlockNote, targetClassIds };
 }
 
 export async function getNotices(db: DbClient, limit = 50, tag?: string) {

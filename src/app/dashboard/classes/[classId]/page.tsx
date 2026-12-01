@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowDown, ArrowLeft, CalendarDays, CheckCircle2, Clock, Download, FileCheck2, FileText, Globe, Lock, PlayCircle, Radio } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarDays, CheckCircle2, Clock, Download, FileCheck2, FileText, Film, Globe, Lock, PlayCircle, Radio } from "lucide-react";
 import { isStaffRole, requireUser } from "@/lib/auth";
 import { getClassAccess, getLiveLinks, liveWindow } from "@/lib/data";
 import { ClassBanner } from "@/components/class-banner";
@@ -27,12 +27,13 @@ export default async function ClassroomPage({ params, searchParams }: {
   const [t, tc, f, sched] = await Promise.all([getT("portal.classroom"), getT("common"), getFormat(), getScheduleLabel()]);
   const access = await getClassAccess(db, user.id, classId, isStaffRole(profile.role));
   if (!access) notFound();
-  const { cls, months, targetClassIds } = access;
+  const { cls, months, unlockedMonths, unlockNote, targetClassIds } = access;
   if (!months.length) {
     if (cls.is_free) return <EmptyState icon={PlayCircle} title={cls.title} description={t("comingSoon")} />;
     redirect(`/dashboard/store/class/${classId}`);
   }
   const month = requested && months.includes(requested) ? requested : months[0];
+  const isViewingUnlockedPast = unlockedMonths.includes(month);
 
   const [{ data }, { data: papersData }] = await Promise.all([
     db.from("lessons").select("*").in("class_id", targetClassIds).eq("month", month)
@@ -145,10 +146,38 @@ export default async function ClassroomPage({ params, searchParams }: {
             {timetable && <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarDays className="h-4 w-4" />{timetable}</p>}
           </div>
           <div className="flex min-w-0 flex-col gap-2 sm:items-end">
-            {months.length > 1 && <MonthSwitcher months={months} current={month} labels={monthLabels} hrefBase={`/dashboard/classes/${classId}`} className="w-full sm:w-auto" />}
+            {months.length > 1 && <MonthSwitcher months={months} current={month} labels={monthLabels} visible={4} hrefBase={`/dashboard/classes/${classId}`} className="w-full sm:w-auto" />}
             {!cls.is_free && <Link href={`/dashboard/store/class/${classId}`} className="text-xs font-semibold text-primary hover:underline">{t("otherMonths")}</Link>}
           </div>
         </div>
+        {unlockedMonths.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-primary/5 px-5 py-3 text-xs dark:border-white/10">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="default" className="gap-1">
+                <Film className="h-3 w-3" />
+                {unlockNote ? t("pastUnlockedWithNote", { note: unlockNote }) : t("pastUnlockedBadge")}
+              </Badge>
+              <span className="text-muted-foreground">
+                {isViewingUnlockedPast
+                  ? t("pastUnlockedViewing")
+                  : t("pastUnlockedHint", { n: unlockedMonths.length })}
+              </span>
+            </div>
+            {!isViewingUnlockedPast && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {unlockedMonths.slice(0, 4).map((m) => (
+                  <Link
+                    key={m}
+                    href={`/dashboard/classes/${classId}?month=${m}`}
+                    className="rounded-full border border-primary/30 bg-card px-2.5 py-0.5 font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                  >
+                    {f.month(m)}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <nav aria-label={t("jumpTo")} className="grid grid-cols-1 gap-3 sm:grid-cols-3">

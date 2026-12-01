@@ -221,7 +221,9 @@
       "open": "Watch recordings",
       "liveNow": "Live now",
       "join": "Join",
-      "nextLive": "Next live class: {date}"
+      "nextLive": "Next live class: {date}",
+      "pastUnlockedOne": "+1 past month unlocked",
+      "pastUnlocked": "+{n} past months unlocked"
     },
     "pendingNote": "Waiting for approval: {list}.",
     "rejectedNote": "Slip rejected: {list}, re-upload it from Payments.",
@@ -259,7 +261,11 @@
     "noMaterials": "No tutes uploaded for this month yet.",
     "cancelledText": "This class has been cancelled. Watch the notices for the new date.",
     "back": "My Classes",
-    "backFree": "Free seminars"
+    "backFree": "Free seminars",
+    "pastUnlockedBadge": "Past recordings unlocked",
+    "pastUnlockedWithNote": "Past recordings unlocked ({note})",
+    "pastUnlockedViewing": "You're viewing an earlier month unlocked through your paid month.",
+    "pastUnlockedHint": "Earlier recordings are unlocked ({n} past months) — pick any month above to watch."
   },
   "lesson": {
     "locked": "This lesson is locked",

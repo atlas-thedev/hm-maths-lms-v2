@@ -169,7 +169,8 @@
       "generate": "Could not create sessions",
       "saveEvent": "Could not save the event",
       "deleteUser": "Could not delete the account.",
-      "gallery": "Could not save the gallery"
+      "gallery": "Could not save the gallery",
+      "saveRecordingUnlock": "Could not save past-recordings rule"
     },
     "granted": "Access granted to {name}.",
     "grantedUntil": "Access granted to {name} until {date}.",
@@ -219,7 +220,18 @@
     "photosAdded": "{n} photos added.",
     "photoDeleted": "Photo deleted.",
     "captionSaved": "Caption saved.",
-    "coverSet": "Cover changed."
+    "coverSet": "Cover changed.",
+    "recordingUnlock": {
+      "invalidClass": "Choose a valid class.",
+      "monthsRequired": "Select at least one paid month.",
+      "invalidFromMonth": "Enter a valid start month (YYYY-MM).",
+      "invalidExpiry": "Enter a valid end date.",
+      "invalid": "Invalid request.",
+      "created": "Past-recordings unlock rule saved.",
+      "activated": "Rule activated.",
+      "paused": "Rule paused.",
+      "deleted": "Rule removed."
+    }
   },
   "papers": {
     "invalid": "Please check the paper details.",

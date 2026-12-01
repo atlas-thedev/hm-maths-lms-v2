@@ -187,4 +187,16 @@ export interface Order {
   created_at: string;
 }
 
+export interface RecordingUnlock {
+  id: string;
+  class_id: string | null;
+  paid_months: string[];
+  from_month: string | null;
+  expires_at: string | null;
+  note: string | null;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
 export type ActionState = { ok?: boolean; error?: string; message?: string; fieldErrors?: Record<string, string>; data?: Record<string, string> } | null;

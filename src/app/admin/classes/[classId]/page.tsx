@@ -11,13 +11,14 @@ import {
   Avatar, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, IconTile, ProgressBar, StatCard, TabNav,
   buttonVariants, cardVariants, toneSoft, type TabNavItem,
 } from "@/components/ui";
-import type { ClassRow, Lesson } from "@/lib/types";
+import type { ClassRow, Lesson, RecordingUnlock } from "@/lib/types";
 import { accessOpen, cn, currentMonth, daysUntil } from "@/lib/utils";
 import { liveWindow } from "@/lib/data";
 import { formatDuration, livePlatform } from "@/lib/schedule";
 import { CancelSessionButton, ClassForm, DeleteButton, GenerateSessionsForm, LessonForm } from "../../forms";
 import { deleteClassAction } from "../../actions";
 import { LessonList } from "./lesson-list";
+import { RecordingUnlocksPanel } from "../recording-unlocks-panel";
 import { getFormat, getScheduleLabel, getT } from "@/i18n/server";
 
 const TABS = ["overview", "sessions", "content", "students", "settings"] as const;
@@ -44,7 +45,7 @@ export default async function AdminClassPage({ params, searchParams }: {
   const sp = await searchParams;
   const { db } = await requireOwner();
   const [t, tc, f, sched] = await Promise.all([getT("admin.class"), getT("common"), getFormat(), getScheduleLabel()]);
-  const [{ data: cls }, { data: lessonData }, { data: def }, { data: linkRows }, { data: classesData }, { data: comboItemRows }, { data: enrollData }, { data: classPapersData }] = await Promise.all([
+  const [{ data: cls }, { data: lessonData }, { data: def }, { data: linkRows }, { data: classesData }, { data: comboItemRows }, { data: enrollData }, { data: classPapersData }, { data: unlockRows }] = await Promise.all([
     db.from("classes").select("*").eq("id", classId).maybeSingle(),
     db.from("lessons").select("*").eq("class_id", classId).order("month", { ascending: false }).order("live_start_time", { ascending: true, nullsFirst: false }).order("week_number").order("sort_order"),
     db.from("class_live_defaults").select("live_url").eq("class_id", classId).maybeSingle(),
@@ -54,9 +55,11 @@ export default async function AdminClassPage({ params, searchParams }: {
     db.from("enrollments").select("id, student_id, month, status, access_until, created_at, profiles:profiles!enrollments_student_id_fkey(full_name, student_id, mobile)")
       .eq("class_id", classId).in("status", ["approved", "pending"]).order("month", { ascending: false }).limit(2000),
     db.from("papers").select("id, title, paper_date, total_marks, online_enabled, is_published").eq("class_id", classId).order("paper_date", { ascending: false }).limit(12),
+    db.from("recording_unlocks").select("*").or(`class_id.is.null,class_id.eq.${classId}`).order("created_at", { ascending: false }),
   ]);
   if (!cls) notFound();
   const c = cls as ClassRow;
+  const classUnlocks = (unlockRows ?? []) as RecordingUnlock[];
   const classPapers = (classPapersData ?? []) as { id: string; title: string; paper_date: string; total_marks: number; online_enabled: boolean; is_published: boolean }[];
   const isCombo = c.class_type === "Combo";
   const availableClasses = (classesData ?? []) as { id: string; title: string; class_type: string; target_year: number | null }[];
@@ -313,15 +316,23 @@ export default async function AdminClassPage({ params, searchParams }: {
       {tab === "students" && <StudentsTab />}
 
       {tab === "settings" && (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <Card className="min-w-0"><CardHeader><CardTitle className="text-base">{t("details")}</CardTitle></CardHeader>
-            <CardContent><ClassForm cls={c} defaultLiveUrl={defaultLink} availableClasses={availableClasses} initialComboItemIds={initialComboItemIds} /></CardContent></Card>
-          <div className="space-y-4 xl:sticky xl:top-24 xl:h-fit">
-            <Card className="border-destructive/30">
-              <CardHeader icon={ShieldAlert} title={t("danger")} description={t("dangerHint")} />
-              <CardContent><DeleteButton action={deleteClassAction} id={classId} label={t("delete")} confirm={t("deleteConfirm")} /></CardContent>
-            </Card>
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <Card className="min-w-0"><CardHeader><CardTitle className="text-base">{t("details")}</CardTitle></CardHeader>
+              <CardContent><ClassForm cls={c} defaultLiveUrl={defaultLink} availableClasses={availableClasses} initialComboItemIds={initialComboItemIds} /></CardContent></Card>
+            <div className="space-y-4 xl:sticky xl:top-24 xl:h-fit">
+              <Card className="border-destructive/30">
+                <CardHeader icon={ShieldAlert} title={t("danger")} description={t("dangerHint")} />
+                <CardContent><DeleteButton action={deleteClassAction} id={classId} label={t("delete")} confirm={t("deleteConfirm")} /></CardContent>
+              </Card>
+            </div>
           </div>
+          <RecordingUnlocksPanel
+            rules={classUnlocks}
+            classes={[{ id: c.id, title: c.title }]}
+            fixedClassId={c.id}
+            thisMonth={thisMonth}
+          />
         </div>
       )}
     </div>
