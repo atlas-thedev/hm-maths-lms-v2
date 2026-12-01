@@ -723,8 +723,8 @@
     "past-papers": "Past Papers Library"
   },
   "pastPapers": {
-    "title": "Public Past Papers & Term Tests Library",
-    "subtitle": "Upload A/L past papers, model papers, school term tests, provincial papers & marking schemes — free for anyone without login.",
+    "title": "Past Papers Library",
+    "subtitle": "Upload A/L past papers, model papers, school term tests and marking schemes.",
     "viewPublicPage": "View public library",
     "uploadTitle": "Upload a Paper",
     "uploadHint": "PDF files up to 25 MB. Published papers appear immediately on /past-papers and in Google Search.",

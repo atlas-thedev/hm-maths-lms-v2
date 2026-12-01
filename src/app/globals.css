@@ -45,6 +45,17 @@
   .bg-class-extra { background-image: var(--gradient-class-extra); }
   .bg-class-free { background-image: var(--gradient-class-free); }
   /* Dark mode: orange text needs to be brighter than the deep orange used for filled buttons. */
+  .hm-select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 1rem 1rem;
+    padding-right: 2.25rem;
+  }
+  .dark .hm-select:not(.force-light *) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
   .dark .text-primary:not(.force-light *) { color: hsl(var(--primary-text)); }
   .bg-grid {
     background-image: linear-gradient(to right, hsl(var(--border) / 0.6) 1px, transparent 1px),

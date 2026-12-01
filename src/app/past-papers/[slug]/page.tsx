@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const [paper, t] = await Promise.all([loadPaper(slug), getT("landing.pastPapersPage")]);
   if (!paper) return { title: t("notFound") };
-  const title = `${paper.title} (${paper.year}) — ${t("metaShort")}`;
+  const title = `${paper.title} (${paper.year}) | ${t("metaShort")}`;
   const description = paper.description || t("paperMetaDesc", {
     title: paper.title,
     year: paper.year,

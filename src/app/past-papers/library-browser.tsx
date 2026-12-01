@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   ArrowRight, BookMarked, CheckCircle2, Download, Eye, FileText,
-  GraduationCap, PlayCircle, RotateCcw, Search, ShieldCheck,
+  GraduationCap, PlayCircle, RotateCcw, Search,
 } from "lucide-react";
 import { Badge, Button, EmptyState, Input, Select, buttonVariants } from "@/components/ui";
 import type { PublicPaper, PublicPaperCategory, PublicPaperMedium, PublicPaperPart } from "@/lib/types";
@@ -105,7 +105,7 @@ export function LibraryBrowser({
         </div>
 
         {/* Search + dropdown filters */}
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[1fr_140px_150px_150px_auto]">
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[1fr_145px_155px_155px_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
@@ -113,16 +113,16 @@ export function LibraryBrowser({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("searchPh")}
               aria-label={t("searchLabel")}
-              className="h-10 pl-10 text-sm"
+              className="h-10 bg-white pl-10 text-sm"
             />
           </div>
 
-          <Select value={year} onChange={(e) => setYear(e.target.value)} aria-label={t("year")} className="h-10 text-sm">
+          <Select value={year} onChange={(e) => setYear(e.target.value)} aria-label={t("year")} className="h-10 bg-white text-sm">
             <option value="">{t("allYears")}</option>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </Select>
 
-          <Select value={medium} onChange={(e) => setMedium(e.target.value as "" | PublicPaperMedium)} aria-label={t("medium")} className="h-10 text-sm">
+          <Select value={medium} onChange={(e) => setMedium(e.target.value as "" | PublicPaperMedium)} aria-label={t("medium")} className="h-10 bg-white text-sm">
             <option value="">{t("allMediums")}</option>
             <option value="si">{t("mediums.si")}</option>
             <option value="en">{t("mediums.en")}</option>
@@ -130,14 +130,14 @@ export function LibraryBrowser({
           </Select>
 
           {isTermCat ? (
-            <Select value={term} onChange={(e) => setTerm(e.target.value)} aria-label={t("term")} className="h-10 text-sm">
+            <Select value={term} onChange={(e) => setTerm(e.target.value)} aria-label={t("term")} className="h-10 bg-white text-sm">
               <option value="">{t("allTerms")}</option>
               <option value="1">{t("terms.1")}</option>
               <option value="2">{t("terms.2")}</option>
               <option value="3">{t("terms.3")}</option>
             </Select>
           ) : (
-            <Select value={part} onChange={(e) => setPart(e.target.value as "" | PublicPaperPart)} aria-label={t("part")} className="h-10 text-sm">
+            <Select value={part} onChange={(e) => setPart(e.target.value as "" | PublicPaperPart)} aria-label={t("part")} className="h-10 bg-white text-sm">
               <option value="">{t("allParts")}</option>
               <option value="paper_1">{t("parts.paper_1")}</option>
               <option value="paper_2">{t("parts.paper_2")}</option>
@@ -154,12 +154,9 @@ export function LibraryBrowser({
       </div>
 
       {/* Results count */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <p className="text-sm font-medium text-slate-600">{t("showing", { n: filtered.length })}</p>
-        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700">
-          <ShieldCheck className="h-4 w-4" /> {t("freeBadge")}
-        </p>
-      </div>
+      {papers.length > 0 && (
+        <p className="px-1 text-sm font-medium text-slate-600">{t("showing", { n: filtered.length })}</p>
+      )}
 
       {/* Papers grid */}
       {filtered.length ? (
@@ -244,30 +241,27 @@ export function LibraryBrowser({
           })}
         </div>
       ) : (
-        <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-10">
-          <EmptyState
-            icon={BookMarked}
-            title={papers.length ? t("noMatch") : t("empty")}
-            description={papers.length ? t("noMatchHint") : t("emptyHint")}
-          >
-            {hasFilters ? (
-              <Button type="button" variant="outline" size="sm" onClick={clearAll}>{t("clear")}</Button>
-            ) : (
-              <Link href="/store" className={buttonVariants({ size: "sm" })}>
-                {t("exploreClasses")} <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            )}
-          </EmptyState>
-        </div>
+        <EmptyState
+          icon={BookMarked}
+          title={papers.length ? t("noMatch") : t("empty")}
+          description={papers.length ? t("noMatchHint") : t("emptyHint")}
+        >
+          {hasFilters ? (
+            <Button type="button" variant="outline" size="sm" onClick={clearAll}>{t("clear")}</Button>
+          ) : (
+            <Link href="/store" className={buttonVariants({ size: "sm" })}>
+              {t("exploreClasses")} <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </EmptyState>
       )}
 
-      {/* Attribution & takedown notice (important for BestWeb.lk Education judging) */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-4 text-xs leading-relaxed text-slate-600 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-5">
-        <p>{t("attributionNotice")}</p>
-        <Link href="/#support" className="mt-2 inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline sm:mt-0">
-          {t("contactTakedown")} <ArrowRight className="h-3.5 w-3.5" />
+      <p className="px-1 text-center text-xs text-slate-500">
+        {t("attributionNotice")}{" "}
+        <Link href="/#support" className="font-semibold text-primary hover:underline">
+          {t("contactTakedown")}
         </Link>
-      </div>
+      </p>
     </div>
   );
 }

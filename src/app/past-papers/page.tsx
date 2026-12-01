@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BookMarked, CheckCircle2, Download, FileText, ShieldCheck } from "lucide-react";
+import { BookMarked } from "lucide-react";
 import { PublicShell } from "@/components/landing/public-shell";
 import { asService } from "@/lib/db/pg";
 import { getT } from "@/i18n/server";
@@ -37,8 +37,6 @@ export default async function PastPapersPage({
     searchParams,
   ]);
 
-  const totalDownloads = papers.reduce((acc, p) => acc + Number(p.download_count ?? 0), 0);
-  const withMarking = papers.filter((p) => Boolean(p.marking_pdf_url)).length;
   const initialCategory = (sp.cat && VALID_CATS.has(sp.cat) ? sp.cat : "all") as "all" | PublicPaperCategory;
 
   const schema = {
@@ -57,7 +55,7 @@ export default async function PastPapersPage({
     <PublicShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
 
-      <section className="relative overflow-hidden bg-landing-hero pb-20 pt-32 text-white sm:pb-24 sm:pt-40">
+      <section className="relative overflow-hidden bg-landing-hero pb-20 pt-32 text-white sm:pb-24 sm:pt-36">
         <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -left-20 bottom-0 h-72 w-72 rounded-full bg-brand-600/15 blur-3xl" />
         <div className="container relative">
@@ -67,24 +65,9 @@ export default async function PastPapersPage({
           <h1 className="mt-4 max-w-3xl font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
             {t("title")}
           </h1>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-white/85 sm:text-lg">
+          <p className="mt-3 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
             {t("subtitle")}
           </p>
-
-          <div className="mt-6 flex flex-wrap gap-2.5 text-xs font-semibold text-white/95">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 backdrop-blur-sm">
-              <FileText className="h-3.5 w-3.5 text-brand-300" /> {t("statPapers", { n: papers.length })}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 backdrop-blur-sm">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" /> {t("statMarkings", { n: withMarking })}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 backdrop-blur-sm">
-              <Download className="h-3.5 w-3.5 text-sky-300" /> {t("statDownloads", { n: totalDownloads.toLocaleString() })}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 backdrop-blur-sm">
-              <ShieldCheck className="h-3.5 w-3.5 text-amber-300" /> {t("freeBadge")}
-            </span>
-          </div>
         </div>
       </section>
 
