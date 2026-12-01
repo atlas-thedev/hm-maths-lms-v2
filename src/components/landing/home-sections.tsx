@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { animate, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { animate, motion, useInView, useScroll, useSpring } from "framer-motion";
 import { ArrowRight, BellRing, Check, Clapperboard, MapPin, Phone, Play, Quote, Wifi, Youtube } from "lucide-react";
 import { TelegramGlyph, WhatsAppIcon } from "@/components/brand-icons";
 import { useLocale, useSite, useT, useTownKeys } from "@/i18n/client";
@@ -77,16 +77,11 @@ export function HomeHero({ account, stats, photo, heroPromo }: { account: "guest
   const videos = stats?.videos || yt.videos;
   const rawAb = stats?.abResults || yt.abResults || "+500";
   const abResults = rawAb.startsWith("+") ? rawAb : `+${rawAb}`;
-  const ref = useRef<HTMLElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const textY = useTransform(scrollYProgress, [0, 1], [0, -80]);
-  const fade = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
   const primary = account === "guest" ? { href: "/register", label: t("ctaGuest") } : { href: account === "admin" ? "/admin" : "/dashboard", label: t("ctaGuest") };
   return (
-    <section ref={ref} id="home" className="relative scroll-mt-24 overflow-hidden bg-landing-hero pb-24 pt-20 text-white sm:pt-24 lg:pb-28">
-      <HeroSilhouettes progress={scrollYProgress} showLeftSilhouette={!heroPromo.enabled} />
-      <motion.div style={reduce ? undefined : { y: textY, opacity: fade }} className="container relative z-10 flex max-w-6xl flex-col items-center gap-5 pt-4 lg:items-start lg:gap-0 lg:pt-14">
+    <section id="home" className="relative scroll-mt-24 overflow-hidden bg-landing-hero pb-20 pt-20 text-white sm:pt-24 lg:pb-24">
+      <HeroSilhouettes showLeftSilhouette={!heroPromo.enabled} />
+      <div className="container relative z-10 flex max-w-6xl flex-col items-center gap-5 pt-4 lg:items-start lg:gap-0 lg:pt-14">
         <div className="w-full lg:w-[48%]"><HeroBanner /></div>
         {heroPromo.enabled && (
           <div className="relative z-10 w-full lg:mt-6 lg:w-[48%]">
@@ -131,8 +126,7 @@ export function HomeHero({ account, stats, photo, heroPromo }: { account: "guest
             </a>
           </motion.div>
         </div>
-      </motion.div>
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-gradient-to-b from-transparent to-landing-bg" />
+      </div>
     </section>
   );
 }

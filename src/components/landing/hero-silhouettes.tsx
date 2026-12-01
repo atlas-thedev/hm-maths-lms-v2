@@ -1,17 +1,11 @@
 "use client";
 
-import { motion, type MotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { useT } from "@/i18n/client";
 
-export function HeroSilhouettes({ progress, showLeftSilhouette }: { progress: MotionValue<number>; showLeftSilhouette: boolean }) {
-  const reduce = useReducedMotion();
-  const scale = useTransform(progress, [0, 1], [1, 1.22]);
-  const opacity = useTransform(progress, [0, 0.9], [1, 0.25]);
-
+export function HeroSilhouettes({ showLeftSilhouette }: { showLeftSilhouette: boolean }) {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <motion.div
-        style={reduce ? undefined : { scale, opacity }}
+      <div
         className="absolute inset-0 [background:radial-gradient(ellipse_at_50%_30%,hsl(var(--brand-600)/0.46),transparent_68%)]"
       />
       {showLeftSilhouette && (
