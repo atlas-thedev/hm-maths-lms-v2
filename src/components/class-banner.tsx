@@ -29,12 +29,13 @@ export interface BannerClass {
  * Turns a class into the words on its banner, in the visitor's language, with the CURRENT month filled in —
  * or `month` ("YYYY-MM") when the banner belongs to a paid month (My Classes).
  */
-export function useBannerContent(cls: BannerClass, override?: Partial<BannerConfig>, month?: string): BannerContent | null {
+export function useBannerContent(cls: BannerClass | null, override?: Partial<BannerConfig>, month?: string): BannerContent | null {
   const tc = useT("common");
   const centers = useT("landing.home.centers");
   const hero = useT("landing.home.hero");
   const locale = useLocale();
   const brand = useBrand();
+  if (!cls) return null;
   const base = normalizeBannerConfig(cls.banner_config) ?? (!cls.banner_url ? getDefaultBannerConfig(cls.class_type, cls.title) : null);
   const config = override ? normalizeBannerConfig({ ...(base ?? {}), ...override }) : base;
   if (!config) return null;

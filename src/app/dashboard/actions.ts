@@ -1,9 +1,13 @@
 "use server";
 
+import { myClassBonuses } from "@/lib/access-rules";
+import { getMyRecordingPacks } from "@/lib/recording-packs";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/db/admin";
+import { getMyStudyPackRecordings } from "@/lib/data";
 import { verifyPassword } from "@/lib/db/core";
 import { townKeys } from "@/lib/centers";
 import { getCenters } from "@/lib/settings";
@@ -32,6 +36,8 @@ export async function submitEnrollmentAction(_p: ActionState, fd: FormData): Pro
   const { data: cls } = await db.from("classes").select("id, is_free, is_active").eq("id", classId).maybeSingle();
   if (!cls || !cls.is_active) return { error: t("classUnavailable") };
   if (cls.is_free) return { error: t("classFree") };
+
+  if ((await myClassBonuses()).some(b => b.class_id === classId && b.month === month)) return { error: t("alreadyAccess") };
 
   // One slip at a time per class: a pending slip must be reviewed or withdrawn first.
   const { data: pending } = await db.from("enrollments").select("id")
@@ -109,6 +115,8 @@ export async function submitPackOrderAction(_p: ActionState, fd: FormData): Prom
   if (!pack || !pack.is_active || (pack.sale_ends_at && new Date(pack.sale_ends_at as string).getTime() <= Date.now())) {
     return { error: t("packUnavailable") };
   }
+  const [complimentary, purchased] = await Promise.all([getMyStudyPackRecordings(db), getMyRecordingPacks()]);
+  if ([...complimentary, ...purchased].some((r) => r.pack_id === packId)) return { error: t("alreadyAccess") };
 
   const { data: pending } = await db.from("pack_orders").select("id")
     .eq("student_id", user.id).eq("pack_id", packId).eq("status", "pending").limit(1);
@@ -125,7 +133,7 @@ export async function submitPackOrderAction(_p: ActionState, fd: FormData): Prom
 
   revalidatePath("/dashboard", "layout");
   revalidatePath("/admin", "layout");
-  return { ok: true, message: t("packSubmitted") };
+  redirect("/dashboard/payments");
 }
 
 export async function withdrawPackOrderAction(_p: ActionState, fd: FormData): Promise<ActionState> {

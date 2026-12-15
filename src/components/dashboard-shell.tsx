@@ -14,6 +14,7 @@ import { toneSolid } from "@/components/ui/tone";
 import { CountBadge } from "@/components/ui/blocks";
 import { AnnouncementBar, type Announcement } from "@/components/announcement-bar";
 import { buttonVariants } from "@/components/ui/button";
+import { SnowControl } from "@/components/snowfall";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useT } from "@/i18n/client";
 import { cn, initials } from "@/lib/utils";
@@ -75,16 +76,24 @@ export function DashboardShell({ area, groups, tabs, user, notices, menu, streak
   const [supportUnread, setSupportUnread] = useState(0);
   useEffect(() => {
     if (area !== "admin") return;
+    let version = 0;
     const check = async () => {
       if (document.visibilityState !== "visible") return;
+      const current = ++version;
       try {
         const r = await fetch("/api/support/admin?count=1", { cache: "no-store" });
-        if (r.ok) { const data = await r.json(); setSupportUnread(typeof data.count === "number" ? data.count : 0); }
+        if (r.ok) { const data = await r.json(); if (current === version) setSupportUnread(typeof data.count === "number" ? data.count : 0); }
       } catch { /* keep the last known count */ }
     };
     void check();
     const timer = window.setInterval(check, 30000);
-    return () => window.clearInterval(timer);
+    window.addEventListener("hm:support-changed", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("hm:support-changed", check);
+      document.removeEventListener("visibilitychange", check);
+    };
   }, [area]);
   const badgeOf = (item: ShellItem) => {
     if (notices && item.href === notices.href) return bell;
@@ -157,9 +166,9 @@ export function DashboardShell({ area, groups, tabs, user, notices, menu, streak
 
   const segs = pathname.split("/").filter(Boolean);
   const crumbs = segs.slice(1).map((s, i) => ({ href: "/" + segs.slice(0, i + 2).join("/"), s, parent: segs[i] }))
-    .filter((c) => !["class", "product", "lessons"].includes(c.s))
+    .filter((c) => !["class", "product", "lessons"].includes(c.s) && !(c.parent === "store" && c.s === "pack"))
     .map((c) => ({
-      href: c.href,
+      href: c.href === "/dashboard/store" && segs[2] === "pack" ? "/dashboard/store?tab=packs" : c.href,
       label: isId(c.s)
         ? tCrumb(area === "student" && ["classes", "class"].includes(c.parent) ? "classDetail" : area === "student" && c.parent === "lessons" ? "lesson" : "details")
         : tCrumb(c.s),
@@ -303,6 +312,7 @@ export function DashboardShell({ area, groups, tabs, user, notices, menu, streak
                 </Link>
               )}
               <LanguageSwitcher className="hidden sm:inline-flex" />
+              <SnowControl />
               <ThemeButton label={tc("shell.toggleTheme")} />
               {notices && (
                 <Link href={notices.href} aria-label={bell > 0 ? `${tc("shell.notifications")} (${bell})` : tc("shell.notifications")} data-testid="topbar-notifications-bell" className="relative grid h-10 w-10 place-items-center rounded-xl text-foreground/70 transition hover:bg-accent hover:text-foreground">

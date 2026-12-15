@@ -18,6 +18,15 @@ export interface BannerConfig {
 
 export const DEFAULT_BANNER_CONFIG: BannerConfig = { template: "attention", headlineMode: "month", headline: "", badge: "", subtitle: "", tagline: "" };
 
+export interface StudyPackBannerConfig {
+  template: "study-pack";
+  subtitle: string;
+}
+
+export function usesStudyPackTemplate(pack: { banner_url: string | null; banner_config: StudyPackBannerConfig | null }): boolean {
+  return !pack.banner_url || pack.banner_config?.template === "study-pack";
+}
+
 /** Smart default template configuration based on class type and title. */
 export function getDefaultBannerConfig(classType?: string | null, title?: string | null): BannerConfig {
   switch (classType) {
@@ -62,6 +71,12 @@ export function getDefaultBannerConfig(classType?: string | null, title?: string
 }
 
 const t = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+export function normalizeStudyPackBannerConfig(v: unknown): StudyPackBannerConfig | null {
+  if (!v || typeof v !== "object") return null;
+  const options = v as Record<string, unknown>;
+  return options.template === "study-pack" ? { template: "study-pack", subtitle: t(options.subtitle, 70) } : null;
+}
 
 /** Validates whatever the form or the database hands over; returns null for "no template". */
 export function normalizeBannerConfig(v: unknown): BannerConfig | null {

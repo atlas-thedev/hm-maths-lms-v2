@@ -19,17 +19,19 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { label: tg("learn"), items: [
       { href: "/dashboard", label: t("dashboard"), tab: tt("dashboard"), icon: "dashboard", exact: true },
       { href: "/dashboard/classes", label: t("classes"), tab: tt("classes"), icon: "classes" },
+      { href: "/dashboard/papers", label: t("papers"), tab: tt("papers"), icon: "papers" },
+      { href: "/dashboard/free-zone", label: t("free"), icon: "free" },
       { href: "/past-papers", label: t("pastPapers"), icon: "papers" },
       { href: "/dashboard/timetable", label: t("timetable"), icon: "timetable" },
       { href: "/dashboard/events", label: t("events"), icon: "events" },
     ] },
     { label: tg("compete"), items: [
-      { href: "/dashboard/papers", label: t("papers"), tab: tt("papers"), icon: "papers" },
       { href: "/dashboard/leaderboard", label: t("leaderboard"), icon: "trophy" },
       { href: "/dashboard/exams", label: t("exams"), icon: "exams" },
     ] },
     { label: tg("account"), items: [
       { href: "/dashboard/store", label: t("store"), tab: tt("store"), icon: "store" },
+      { href: "/dashboard/study-packs", label: t("studyPacks"), icon: "store" },
       { href: "/dashboard/payments", label: t("payments"), icon: "payments" },
       { href: "/dashboard/notifications", label: t("notifications"), icon: "notices" },
       { href: "/dashboard/profile", label: t("profile"), icon: "profile" },

@@ -1,3 +1,4 @@
+import { getPaperStats } from "@/lib/paper-data";
 import { CalendarDays, CheckCircle2, GraduationCap, KeyRound, MapPin, QrCode, Repeat, School, Truck, UserRound } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { CopyButton } from "@/components/copy-button";
@@ -17,17 +18,16 @@ export default async function ProfilePage() {
   const { db, user, profile } = await requireUser();
   const [t, tc, f] = await Promise.all([getT("portal.profile"), getT("common"), getFormat()]);
   const isStudent = profile.role === "student";
-  const [{ data: enr }, { data: subs }, { data: isPremium }, avatar, qr] = await Promise.all([
+  const [{ data: enr }, paperStats, { data: isPremium }, avatar, qr] = await Promise.all([
     db.from("enrollments").select("class_id").eq("student_id", user.id).eq("status", "approved"),
-    db.from("exam_submissions").select("score, total_marks").eq("student_id", user.id).in("status", ["submitted", "graded"]),
+    getPaperStats(db),
     db.rpc("is_premium", { p_student: user.id }),
     profile.avatar_path ? db.storage.from("avatars").createSignedUrl(profile.avatar_path, 3600) : null,
     isStudent ? qrSvg(user.id) : null,
   ]);
   const photo = avatar?.data?.signedUrl ?? null;
   const classes = new Set((enr ?? []).map((e) => e.class_id as string)).size;
-  const scored = (subs ?? []).filter((s) => s.score !== null && Number(s.total_marks) > 0);
-  const avg = scored.length ? Math.round(scored.reduce((a, s) => a + (Number(s.score) / Number(s.total_marks)) * 100, 0) / scored.length) : null;
+  const avg = paperStats?.papers ? paperStats.avg_pct : null;
 
   const phone = profile.mobile || profile.whatsapp;
   const studentFields = [
@@ -66,7 +66,7 @@ export default async function ProfilePage() {
 
   const stats = [
     { label: t("stats.classes"), value: String(classes) },
-    { label: t("stats.papers"), value: String(subs?.length ?? 0) },
+    { label: t("stats.papers"), value: String(paperStats?.papers ?? 0) },
     { label: t("stats.average"), value: avg === null ? tc("dash") : `${avg}%` },
   ];
 

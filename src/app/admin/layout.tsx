@@ -27,7 +27,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/attendance", label: t("attendance"), tab: tt("attendance"), icon: "qr" },
       { href: "/admin/payments", label: t("payments"), tab: tt("payments"), icon: "payments", badge: pendingTotal },
       { href: "/admin/deliveries", label: t("deliveries"), icon: "delivery", badge: toPack ?? 0 },
-      { href: "/admin/classes", label: t("classes"), icon: "classes" },
+      { href: "/admin/classes", label: t("classes"), icon: "classes", badge: pendingOrders ?? 0 },
       { href: "/admin/timetable", label: t("timetable"), icon: "timetable" },
       { href: "/admin/students", label: t("students"), tab: tt("students"), icon: "students" },
     ] },
@@ -42,7 +42,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/notices", label: t("notices"), icon: "megaphone" },
       { href: "/admin/events", label: t("events"), icon: "events" },
       { href: "/admin/gallery", label: t("gallery"), icon: "images" },
-      { href: "/admin/store", label: t("store"), icon: "package", badge: pendingOrders ?? 0 },
       { href: "/dashboard", label: t("studentView"), icon: "grad", exact: true },
     ] },
   ];

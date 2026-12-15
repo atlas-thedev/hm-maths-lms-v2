@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Sinhala, Plus_Jakarta_Sans } from "next/font/google";
+import { Snowfall } from "@/components/snowfall";
+import { snowEnabled } from "@/lib/snow";
 import { Providers } from "@/components/providers";
 import { SupportWidget } from "@/components/support/support-widget";
 import { NavProgress } from "@/components/nav-progress";
@@ -94,7 +96,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </html>
     );
   }
-  const [locale, messages, theme, maintenance] = await Promise.all([getLocale(), getMessages(), getThemeSettings(), getMaintenanceSettings()]);
+  const [locale, messages, theme, maintenance, snow] = await Promise.all([getLocale(), getMessages(), getThemeSettings(), getMaintenanceSettings(), snowEnabled()]);
   // Maintenance mode (Developer panel): visitors and students see the maintenance screen; staff keep working.
   // The sign-in page stays open so staff can log in.
   let blocked = false;
@@ -114,7 +116,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <I18nProvider locale={locale} messages={messages}>
           <NavProgress />
           <Providers nonce={h.get("x-nonce") ?? undefined} defaultMode={theme.defaultMode} allowToggle={theme.allowToggle}>
-            {blocked ? <MaintenanceScreen message={maintenance.message} until={maintenance.until} /> : <>{children}<SupportWidget accountName={profile?.full_name ?? null} /></>}
+            {blocked ? <MaintenanceScreen message={maintenance.message} until={maintenance.until} /> : <>{snow ? <Snowfall>{children}</Snowfall> : children}<SupportWidget accountName={profile?.full_name ?? null} /></>}
           </Providers>
         </I18nProvider>
       </body>

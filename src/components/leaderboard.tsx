@@ -124,19 +124,27 @@ export function Leaderboard({ rows, emptyLabel, youLabel, premiumLabel, meLabel,
   );
 }
 
-/** Link-based filter pills with an animated active indicator. */
-export function FilterTabs({ items, active, id }: { items: { value: string; label: string; href: string }[]; active: string; id: string }) {
+/** Filter pills with an animated active indicator. */
+export function FilterTabs<T extends string>({ items, active, id, onChange }: {
+  items: { value: T; label: string; href?: string }[];
+  active: T;
+  id: string;
+  onChange?: (value: T) => void;
+}) {
   return (
     <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto rounded-2xl border border-border/80 bg-card/80 p-1 shadow-soft backdrop-blur">
       {items.map((it) => {
         const on = it.value === active;
-        return (
-          <Link key={it.value} href={it.href} scroll={false}
-            className={cn("relative shrink-0 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition", on ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+        const className = cn("relative shrink-0 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition", on ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground");
+        const label = (
+          <>
             {on && <motion.span layoutId={`tab-${id}`} className="absolute inset-0 rounded-xl bg-gradient-brand shadow-md shadow-primary/25" transition={{ type: "spring", stiffness: 380, damping: 30 }} />}
             <span className="relative">{it.label}</span>
-          </Link>
+          </>
         );
+        return it.href
+          ? <Link key={it.value} href={it.href} scroll={false} aria-current={on ? "page" : undefined} className={className}>{label}</Link>
+          : <button key={it.value} type="button" aria-pressed={on} onClick={() => onChange?.(it.value)} className={className}>{label}</button>;
       })}
     </div>
   );

@@ -1,3 +1,4 @@
+import { recordingCounts } from "@/lib/recording-packs";
 import type { Profile } from "@/lib/types";
 import Image from "next/image";
 import Link from "next/link";
@@ -65,6 +66,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       .order("created_at", { ascending: status === "pending" })
       .limit(100);
     const packRows = (packOrderData ?? []) as unknown as PackOrderRow[];
+    const counts = await recordingCounts();
     const packIds = [...new Set(packRows.map((r) => r.pack_id))];
     const reviewerIds = [...new Set(packRows.map((r) => r.reviewed_by).filter(Boolean))] as string[];
     const paths = packRows.map((r) => r.slip_url).filter(Boolean) as string[];
@@ -107,7 +109,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
               const url = r.slip_url ? urlFor.get(r.slip_url) : null;
               const isPdf = r.slip_url?.toLowerCase().endsWith(".pdf");
               const spInfo = r.study_packs;
-              const range = spInfo
+              const range = counts.has(r.pack_id) ? t("recordingPack") : spInfo
                 ? (spInfo.months > 1 ? `${f.month(spInfo.start_month)} – ${f.month(shiftMonth(spInfo.start_month, spInfo.months - 1))}` : f.month(spInfo.start_month))
                 : tc("dash");
               const packClasses = classesByPack.get(r.pack_id) ?? [];
@@ -142,7 +144,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
 
                     <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
                       <div className="col-span-2 sm:col-span-1"><dt className="text-xs text-muted-foreground">{t("pack")}</dt><dd className="font-semibold">{spInfo?.title ?? tc("dash")}</dd></div>
-                      <div><dt className="text-xs text-muted-foreground">{t("packPeriod")}</dt><dd className="font-medium">{range}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">{counts.has(r.pack_id) ? t("pack") : t("packPeriod")}</dt><dd className="font-medium">{range}</dd></div>
                       <div><dt className="text-xs text-muted-foreground">{t("amount")}</dt><dd className="font-semibold text-primary">{r.amount !== null ? formatLKR(r.amount) : tc("dash")}</dd></div>
                       <div><dt className="text-xs text-muted-foreground">{t("submitted")}</dt><dd>{f.dateTime(r.created_at)}</dd></div>
                       {packClasses.length > 0 && (

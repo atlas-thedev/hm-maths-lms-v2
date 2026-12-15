@@ -1,12 +1,39 @@
 import "server-only";
+import { requireUser } from "@/lib/auth";
+import { asRole } from "@/lib/db/pg";
 import type { DbClient } from "@/lib/db/types";
-import type { MyPaperRank, OverallLeaderRow, Paper, PaperLeaderRow, PaperStats, PremiumStatus } from "./papers";
+import type { OverallLeaderRow, Paper, PaperLeaderRow, PaperStats, PremiumStatus } from "./papers";
 
 const num = <T extends object>(r: T, keys: (keyof T)[]): T => {
   const o = { ...r } as Record<keyof T, unknown>;
   for (const k of keys) if (o[k] !== null && o[k] !== undefined) o[k] = Number(o[k]);
   return o as T;
 };
+
+type UpcomingClassPaper = {
+  id: string;
+  title: string;
+  class_title: string;
+  opens_at: string;
+  closes_at: string;
+};
+
+export async function getUpcomingClassPapers() {
+  const { user } = await requireUser();
+  return asRole({ role: "authenticated", sub: user.id }, async c => (await c.query<UpcomingClassPaper>(`
+    select p.id, p.title, cl.title as class_title,
+      coalesce(p.online_opens_at, p.physical_ends_at) as opens_at,
+      p.online_closes_at + coalesce(s.extension_minutes, 0) * interval '1 minute' as closes_at
+    from public.papers p join public.classes cl on cl.id = p.class_id
+    left join public.paper_submissions s on s.paper_id = p.id and s.student_id = auth.uid()
+    where p.is_published and p.online_enabled and public.has_class_access(p.class_id)
+      and coalesce(p.online_opens_at, p.physical_ends_at) is not null
+      and p.online_closes_at + coalesce(s.extension_minutes, 0) * interval '1 minute' > now()
+      and (s.status is null or s.status = 'in_progress')
+      and not exists (select 1 from public.paper_marks m where m.paper_id=p.id and m.student_id=auth.uid())
+    order by opens_at limit 4
+  `)).rows);
+}
 
 export async function getPaperStats(db: DbClient): Promise<PaperStats | null> {
   const { data, error } = await db.rpc("get_my_paper_stats");
@@ -48,12 +75,6 @@ export async function getPremiumStatus(db: DbClient): Promise<PremiumStatus | nu
   const { data, error } = await db.rpc("my_premium_status");
   if (error || !data) return null;
   return num(data as PremiumStatus, ["papers", "avg", "since_slip", "threshold", "floor", "min_papers", "recover"]);
-}
-
-/** paper_id → my all-island and center rank on that paper. */
-export async function getMyPaperRanks(db: DbClient): Promise<Map<string, MyPaperRank>> {
-  const { data } = await db.rpc("my_paper_ranks");
-  return new Map(((data ?? []) as MyPaperRank[]).map((r) => [r.paper_id, num(r, ["marks", "rank_island", "entrants_island", "rank_town", "entrants_town"])]));
 }
 
 /** Published papers for the student's batch (plus any paper they have marks in), newest first. */

@@ -42,10 +42,10 @@ export default async function AdminHome() {
   const perTown = townKeys(centers).map((x) => ({ town: x, n: (towns.data ?? []).filter((r) => r.town === x).length }));
   const maxTown = Math.max(1, ...perTown.map((x) => x.n));
   const quick: { href: string; label: string; icon: LucideIcon; tone: Tone }[] = [
-    { href: "/admin/papers#new", label: t("quick.paper"), icon: FileText, tone: "brand" },
+    { href: isOwnerRole(profile.role) ? "/admin/papers#paper-classes" : "/admin/papers#new", label: t("quick.paper"), icon: FileText, tone: "brand" },
     ...(isOwnerRole(profile.role) ? [{ href: "/admin/classes/new", label: t("quick.class"), icon: BookOpen, tone: "success" as Tone }] : []),
     { href: "/admin/notices", label: t("quick.notice"), icon: Megaphone, tone: "highlight" },
-    { href: "/admin/store", label: t("quick.store"), icon: Package, tone: "info" },
+    { href: "/admin/classes?tab=packs", label: t("quick.store"), icon: Package, tone: "info" },
   ];
 
   return (

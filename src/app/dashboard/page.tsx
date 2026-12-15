@@ -1,5 +1,6 @@
+import { myClassBonuses } from "@/lib/access-rules";
 import Link from "next/link";
-import { ArrowRight, BookOpen, CreditCard, FileText, PlayCircle, Radio, ShoppingBag, Trophy, Truck, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpen, CreditCard, FileText, PlayCircle, Radio, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getMyEnrollments, getNotices, getUpcomingLive, liveWindow } from "@/lib/data";
 import { NoticeTagBadge, StatusBadge } from "@/components/status-badge";
@@ -8,8 +9,7 @@ import { Reveal, Stagger, StaggerItem } from "@/components/motion";
 import { CopyButton } from "@/components/copy-button";
 import { BannerCarousel } from "@/components/portal/banner-carousel";
 import { Gauge, ResultsChart } from "@/components/portal/charts";
-import { RankTile } from "@/components/portal/progress-widgets";
-import { getMyPapers, getPaperStats } from "@/lib/paper-data";
+import { getMyPapers, getPaperStats, getUpcomingClassPapers } from "@/lib/paper-data";
 import { PremiumMark } from "@/components/premium-badge";
 import { pct } from "@/lib/papers";
 import { getFormat, getScheduleLabel, getT } from "@/i18n/server";
@@ -30,19 +30,22 @@ function greetingKey() {
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
   const { db, user, profile } = await requireUser();
-  const [t, tc, f, sched] = await Promise.all([getT("portal.dashboard"), getT("common"), getFormat(), getScheduleLabel()]);
+  const [t, tc, f, sched, paperText] = await Promise.all([getT("portal.dashboard"), getT("common"), getFormat(), getScheduleLabel(), getT("portal.weeklyPaper")]);
   const month = currentMonth();
-  const [enrollments, notices, live, orders, stats, papers, { data: freeRows }, { data: isPremium }] = await Promise.all([
+  const [enrollments, notices, live, upcomingPapers, orders, stats, papers, { data: freeRows }, { data: isPremium }, bonuses] = await Promise.all([
     getMyEnrollments(db, user.id),
     getNotices(db, 3),
     getUpcomingLive(db, 4),
+    getUpcomingClassPapers(),
     // Parcels on their way to me: class tutes and tute-book orders (newest first).
     db.from("deliveries").select("id, kind, status, method, month, courier, tracking_no, classes(title), orders(quantity, products(title))")
       .eq("student_id", user.id).neq("status", "skipped").order("created_at", { ascending: false }).limit(4),
     getPaperStats(db),
     getMyPapers(db, user.id, profile.al_year ?? null),
-    db.from("classes").select("*, lessons(count)").eq("is_free", true).eq("is_active", true).order("created_at", { ascending: false }).limit(4),
+    db.from("classes").select("*, lessons(count)").eq("is_free", true).eq("is_active", true)
+      .not("lessons.youtube_url", "is", null).neq("lessons.youtube_url", "").order("created_at", { ascending: false }).limit(4),
     db.rpc("is_premium", { p_student: user.id }),
+    myClassBonuses(),
   ]);
   const thisMonth = enrollments.filter((e) => e.month === month && e.status === "approved" && e.classes);
   // Class fees: the most recent slips first (whatever their status), so an approval or a rejection shows up here.
@@ -52,11 +55,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const firstName = profile.full_name.split(" ")[0];
   const next = live[0] ?? null;
   const nextOpen = next ? liveWindow(next, next.classes?.duration_minutes)?.open : false;
+  const nextPaper = upcomingPapers[0];
+  const now = Date.now();
+  const paperIsOpen = (paper: (typeof upcomingPapers)[number]) => Date.parse(paper.opens_at) <= now;
+  const paperTiming = (paper: (typeof upcomingPapers)[number]) =>
+    paperIsOpen(paper)
+      ? paperText("closesAt", { date: f.dateTime(paper.closes_at) })
+      : paperText("opensAt", { date: f.dateTime(paper.opens_at) });
 
   const sat = papers.filter((p) => p.mine).slice(0, 8).reverse();
   const results = sat.map((p, i) => ({ title: p.title, value: Math.round(pct(p.mine!.marks, p.total_marks)), label: t("paperN", { n: i + 1 }) }));
   const avg = stats?.avg_pct ?? 0;
-  const last = stats?.last ?? null;
   type Parcel = {
     id: string; kind: "class_tute" | "order"; status: string; method: "post" | "class"; month: string | null; courier: string | null; tracking_no: string | null;
     classes: { title: string } | null; orders: { quantity: number; products: { title: string } | null } | null;
@@ -68,9 +77,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const parcelTone = (s: string) => (s === "delivered" ? "success" : s === "returned" ? "destructive" : s === "posted" ? "default" : "warning") as "success" | "destructive" | "default" | "warning";
 
   const tiles: { href: string; label: string; hint: string; icon: LucideIcon }[] = [
-    { href: "/dashboard/classes", label: t("tiles.classes"), hint: t("tiles.classesHint", { n: thisMonth.length }), icon: BookOpen },
+    { href: "/dashboard/classes", label: t("tiles.classes"), hint: t("tiles.classesHint", { n: new Set([...thisMonth, ...bonuses.filter(b => b.month === month)].map(e => e.class_id)).size }), icon: BookOpen },
     { href: "/dashboard/papers", label: t("tiles.papers"), hint: t("tiles.papersHint", { n: stats?.papers ?? 0 }), icon: FileText },
-    { href: "/dashboard/leaderboard", label: t("tiles.leaderboard"), hint: last ? t("tiles.leaderboardHint", { rank: last.rank_island }) : t("tiles.leaderboardNone"), icon: Trophy },
     { href: "/dashboard/store", label: t("tiles.store"), hint: t("tiles.storeHint"), icon: ShoppingBag },
   ];
 
@@ -118,13 +126,23 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   <ButtonLink variant="inverse" size="sm" className="mt-3" href="/dashboard/store">{t("browseClasses")} <ArrowRight /></ButtonLink>
                 </>
               )}
+              {nextPaper && (
+                <div className="mt-4 border-t border-white/25 pt-4" data-testid="dashboard-next-paper">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-white/90"><FileText className="h-3.5 w-3.5" /> {t("nextPaper")}</p>
+                  <p className="mt-1 break-words font-display text-lg font-bold leading-snug [overflow-wrap:anywhere]">{nextPaper.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-white/90 [overflow-wrap:anywhere]">{nextPaper.class_title} · {paperTiming(nextPaper)}</p>
+                  <ButtonLink variant="inverse" size="sm" className="mt-3" href={`/dashboard/papers/${nextPaper.id}`}>
+                    {paperIsOpen(nextPaper) ? paperText("open") : t("paperDetails")} <ArrowRight />
+                  </ButtonLink>
+                </div>
+              )}
             </HeroPanel>
           </div>
         </HeroCard>
       </Reveal>
 
       {/* Shortcuts */}
-      <Stagger className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <Stagger className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         {tiles.map(({ href, label, hint, icon }) => (
           <StaggerItem key={href} className="h-full">
             <ActionCard href={href} title={label} description={hint} sticker={stickerFor(icon) ?? "star"} />
@@ -177,6 +195,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   title={l.title} subtitle={`${l.classes?.title ?? ""} · ${f.dateTime(l.live_start_time)}`} />
               )) : <p className="py-2 text-sm text-muted-foreground">{t("noUpcoming")}</p>}
 
+              {upcomingPapers.length > 0 && (
+                <div className="!mt-4 border-t pt-4" data-testid="dashboard-upcoming-papers">
+                  <CardSubheading icon={FileText}>{t("upcomingPapers")}</CardSubheading>
+                  <div className="space-y-2">
+                    {upcomingPapers.map((paper) => (
+                      <ListRow key={paper.id} href={`/dashboard/papers/${paper.id}`} icon={FileText} tone="info"
+                        title={paper.title} subtitle={`${paper.class_title} · ${paperTiming(paper)}`} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Free seminars */}
               <div className="!mt-4 border-t pt-4" data-testid="free-seminars">
                 <CardSubheading icon={PlayCircle} action={free.length > 0 ? <Link href="/dashboard/free-zone" className="text-xs font-semibold text-primary hover:underline">{t("free.all")}</Link> : null}>
@@ -217,19 +247,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <CardHeader sticker="charts" title={t("results")} description={t("resultsHint")} action={<CardAction href="/dashboard/papers">{t("myResults")}</CardAction>} />
             <CardContent><ResultsChart data={results} emptyLabel={t("noResults")} emptyHint={t("noResultsText")} /></CardContent>
           </Card>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6">
-            <Card>
-              <CardHeader sticker="target" title={t("average")} />
-              <CardContent className="pt-0"><Gauge value={avg} label={t("averageLabel", { n: stats?.papers ?? 0 })} /></CardContent>
-            </Card>
-            <Card>
-              <CardHeader sticker="star" title={t("ranksTitle")} />
-              <CardContent className="space-y-2.5">
-                <RankTile label={t("rankIsland")} rank={last?.rank_island ?? null} of={last?.entrants_island} href="/dashboard/leaderboard" tone="warning" />
-                <RankTile icon="pin" tone="info" label={profile.town ? tc(`towns.${profile.town}`) : t("rankTown")} rank={last?.rank_town ?? null} of={last?.entrants_town} href={`/dashboard/leaderboard?scope=${profile.town}`} />
-              </CardContent>
-            </Card>
-          </div>
+          <Card>
+            <CardHeader sticker="target" title={t("average")} />
+            <CardContent className="pt-0"><Gauge value={avg} label={t("averageLabel", { n: stats?.papers ?? 0 })} /></CardContent>
+          </Card>
         </div>
       </div>
     </div>

@@ -26,23 +26,22 @@ export interface GuardOptions {
   onDoubleTap: () => void;
 }
 
-const COUNT = 24;
+const CORNERS = ["start", "end"] as const;
 const IMPORTANT = (css: string) => css.replace(/;/g, " !important;");
 
 function build(host: HTMLElement, label: string): HTMLElement {
-  const wide = host.clientWidth >= 640;
   const el = document.createElement("div");
   el.setAttribute("aria-hidden", "true");
   el.setAttribute("data-player-watermark", "");
   el.style.cssText = IMPORTANT(
-    `position:absolute;inset:-20%;z-index:7;pointer-events:none;display:grid;visibility:visible;opacity:.26;overflow:hidden;filter:none;mix-blend-mode:normal;clip-path:none;mask:none;transform:rotate(-18deg);place-items:center;` +
-    `grid-template-columns:repeat(${wide ? 4 : 3},minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));`,
+    `position:absolute;inset:0;padding:0 6%;container-type:inline-size;z-index:7;pointer-events:none;display:grid;visibility:visible;opacity:.21;overflow:hidden;filter:none;mix-blend-mode:normal;clip-path:none;mask:none;align-items:center;` +
+    `grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(${CORNERS.length},minmax(0,1fr));`,
   );
-  for (let i = 0; i < COUNT; i++) {
+  for (const corner of CORNERS) {
     const s = document.createElement("span");
     s.textContent = label;
     s.style.cssText = IMPORTANT(
-      `white-space:nowrap;display:block;visibility:visible;opacity:1;color:#fff;font:700 ${wide ? 14 : 10}px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;` +
+      `justify-self:${corner};white-space:nowrap;display:block;visibility:visible;opacity:1;color:#fff;font:600 10px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(9px,1.65cqw,14px);` +
       `text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.8);`,
     );
     el.appendChild(s);
@@ -54,7 +53,7 @@ function build(host: HTMLElement, label: string): HTMLElement {
 /** null = fine, otherwise why not. */
 function inspect(node: HTMLElement, host: HTMLElement, label: string): "missing" | "edited" | "style" | "hidden" | "size" | null {
   if (!node.isConnected || node.parentElement !== host) return "missing";
-  if (node.childElementCount !== COUNT || node.textContent !== label.repeat(COUNT)) return "edited";
+  if (node.childElementCount !== CORNERS.length || node.textContent !== label.repeat(CORNERS.length)) return "edited";
   const cs = getComputedStyle(node);
   if (cs.display !== "grid" || cs.visibility !== "visible" || parseFloat(cs.opacity) < 0.12 || cs.filter !== "none"
     || cs.mixBlendMode !== "normal" || cs.clipPath !== "none" || cs.position !== "absolute") return "style";

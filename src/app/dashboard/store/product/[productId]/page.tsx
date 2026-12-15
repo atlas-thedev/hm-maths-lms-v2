@@ -31,11 +31,10 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
             <p className="mt-3 font-display text-xl font-bold">{formatLKR(p.price)}</p>
           </div>
         </div>
-        <Card><CardContent className="pt-5 sm:pt-5"><BankDetails amount={t("amount", { price: formatLKR(p.price) })} /></CardContent></Card>
       </div>
       <Card className="lg:sticky lg:top-20 lg:self-start">
         <CardHeader><CardTitle>{t("title")}</CardTitle></CardHeader>
-        <CardContent><OrderForm productId={p.id} userId={user.id} defaultAddress={defaultAddress} /></CardContent>
+        <CardContent><OrderForm productId={p.id} userId={user.id} defaultAddress={defaultAddress} bankDetails={<BankDetails amount={t("amount", { price: formatLKR(p.price) })} />} /></CardContent>
       </Card>
     </div>
   );

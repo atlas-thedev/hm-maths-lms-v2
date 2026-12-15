@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { absolute } from "@/lib/seo";
 import { randomUUID } from "node:crypto";
 import { asService } from "@/lib/db/pg";
 import { createAdminClient } from "@/lib/db/admin";
@@ -12,7 +13,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const VALID_TYPES = new Set(["weekly", "monthly", "model", "term"]);
 
 function toAbsUrl(signedUrl: string) {
-  return signedUrl.startsWith("http") ? signedUrl : `https://hasithamathx.lk${signedUrl}`;
+  return absolute(signedUrl);
 }
 
 export async function GET(req: NextRequest) {

@@ -74,7 +74,7 @@ Rules for new screens: build with the library components; use theme classes (`bg
 
 - **Students** register (name, mobile, NIC, A/L year, center, school, district, address, captcha) and log in with their **mobile number** (mapped to an internal `…@students.hmmaths.lk` e-mail; that domain is never accepted from Google sign-in). A database trigger creates the profile and Student ID.
 - **Google sign-in** (optional, OIDC + PKCE) — enabled when `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are set.
-- **Free Zone** – classes marked *Free* are open to every registered student.
+- **Free Zone** – a class marked *Free* can be opened by all registered students or by selected A/L batches. Set the audience under **Who can watch for free?** when creating or editing the class.
 - **Paid classes** – the student picks a month, uploads a bank slip → `pending`; the admin approves → that month unlocks (recordings, tutes, live link). Cash payments: "Grant access manually".
 - **Classroom** – live link readable from the database only from 20 min before start until 30 min after the end, and only for paid months. Recordings play in a locked player with a phone + NIC watermark.
 - **Exams** – MCQ timing and marking happen inside Postgres (`start_exam` / `submit_mcq`); the answer key is shown in the review only after the paper closes; late submissions are not ranked. Structured papers: upload answer-sheet photos, the admin grades.

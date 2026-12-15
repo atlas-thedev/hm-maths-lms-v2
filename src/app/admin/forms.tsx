@@ -81,6 +81,8 @@ export function ClassForm({
   const townKeys = useTownKeys();
   const [type, setType] = useState<string>(cls?.class_type ?? "Theory");
   const [free, setFree] = useState<boolean>(cls?.is_free ?? false);
+  const [freeBatchYears, setFreeBatchYears] = useState<number[]>(cls?.free_batch_years ?? []);
+  const [freeAccess, setFreeAccess] = useState(freeBatchYears.length ? "selected" : "all");
   const [days, setDays] = useState<number[]>(cls?.schedule_days ?? []);
   const [start, setStart] = useState<string>(cls?.start_time?.slice(0, 5) ?? "");
   const [duration, setDuration] = useState<string>(String(cls?.duration_minutes ?? 120));
@@ -90,6 +92,7 @@ export function ClassForm({
   const [town, setTown] = useState<string>(cls?.town ?? "");
   const isFree = free || type === "Free Seminar";
   const isCombo = type === "Combo";
+  const isPaperClass = type === "Paper Class";
   const [selectedCombo, setSelectedCombo] = useState<string[]>(initialComboItemIds);
   const toggleCombo = (id: string) => setSelectedCombo((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 
@@ -101,7 +104,7 @@ export function ClassForm({
     <ActionForm action={A.saveClassAction} className="space-y-4">
       {cls && <input type="hidden" name="id" value={cls.id} />}
       <Field label={t("class.title")} htmlFor="title"><Input id="title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("class.titlePh")} required /></Field>
-      <Field label={t("class.description")} htmlFor="description" hint={t("class.descriptionHint")}><Textarea id="description" name="description" defaultValue={cls?.description ?? ""} placeholder={t("class.descriptionPh")} /></Field>
+      <Field label={t("class.description")} htmlFor="description" hint={t(isPaperClass ? "class.paperDescriptionHint" : "class.descriptionHint")}><Textarea id="description" name="description" defaultValue={cls?.description ?? ""} placeholder={t("class.descriptionPh")} /></Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label={t("class.type")} htmlFor="class_type">
           <Select id="class_type" name="class_type" value={type} onChange={(e) => setType(e.target.value)}>{CLASS_TYPES.map((x) => <option key={x} value={x}>{tc(`classTypes.${x}`)}</option>)}</Select>
@@ -113,6 +116,35 @@ export function ClassForm({
           <Select id="town" name="town" value={town} onChange={(e) => setTown(e.target.value)}><option value="">{t("class.anyCenter")}</option>{townKeys.map((x) => <option key={x} value={x}>{tc(`towns.${x}`)}</option>)}</Select>
         </Field>
       </div>
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" name="is_free" checked={isFree} onChange={(e) => setFree(e.target.checked)} disabled={type === "Free Seminar"} className="h-4 w-4 accent-[hsl(var(--primary))]" />
+        {t("class.free")}
+      </label>
+      {isFree && (
+        <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
+          <Field label={t("class.freeAccess")} htmlFor="free_access">
+            <Select id="free_access" name="free_access" value={freeAccess} onChange={(e) => setFreeAccess(e.target.value)}>
+              <option value="all">{t("allBatches")}</option>
+              <option value="selected">{t("class.selectedBatches")}</option>
+            </Select>
+          </Field>
+          {freeAccess === "selected" && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">{t("class.freeBatchYears")}</legend>
+              <div className="flex flex-wrap gap-2">
+                {[...new Set([...AL_YEARS, ...freeBatchYears])].sort((a, b) => a - b).map((batch) => (
+                  <label key={batch} className="flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm">
+                    <input type="checkbox" name="free_batch_years" value={batch} checked={freeBatchYears.includes(batch)}
+                      onChange={(e) => setFreeBatchYears(e.target.checked ? [...freeBatchYears, batch] : freeBatchYears.filter((year) => year !== batch))}
+                      className="h-4 w-4 accent-[hsl(var(--primary))]" />
+                    {tc("alBatch", { year: batch })}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+        </div>
+      )}
       <Field label={t("class.fee")} htmlFor="fee" hint={isFree ? t("class.feeFree") : undefined}>
         <Input id="fee" name="fee" type="number" min={0} step={50} defaultValue={cls?.fee ?? 2500} disabled={isFree} />
       </Field>
@@ -147,7 +179,7 @@ export function ClassForm({
         </fieldset>
       ) : (
         <fieldset id="timetable" className="scroll-mt-24 space-y-4 rounded-2xl border bg-muted/30 p-4">
-          <legend className="px-1 font-display text-sm font-semibold">{t("class.timetable")}</legend>
+          <legend className="px-1 font-display text-sm font-semibold">{t(isPaperClass ? "class.paperTimetable" : "class.timetable")}</legend>
           <div className="space-y-1.5">
             <p className="text-sm font-medium">{t("class.days")}</p>
             <div className="grid grid-cols-7 gap-1.5">
@@ -162,8 +194,8 @@ export function ClassForm({
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Field label={t("class.startTime")} htmlFor="start_time"><Input id="start_time" name="start_time" type="time" value={start} onChange={(e) => setStart(e.target.value)} required={days.length > 0} /></Field>
-            <Field label={t("class.duration")} htmlFor="duration_minutes"><DurationSelect id="duration_minutes" name="duration_minutes" value={duration} onChange={setDuration} /></Field>
+            <Field label={t(isPaperClass ? "class.paperStartTime" : "class.startTime")} htmlFor="start_time"><Input id="start_time" name="start_time" type="time" value={start} onChange={(e) => setStart(e.target.value)} required={days.length > 0} /></Field>
+            <Field label={t(isPaperClass ? "class.paperDuration" : "class.duration")} htmlFor="duration_minutes"><DurationSelect id="duration_minutes" name="duration_minutes" value={duration} onChange={setDuration} /></Field>
           </div>
           <Field label={t("class.defaultLink")} htmlFor="default_live_url" hint={t("class.defaultLinkHint")}>
             <div className="relative">
@@ -184,7 +216,6 @@ export function ClassForm({
       </Field>
       <div className="flex flex-wrap gap-6 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" name="is_active" defaultChecked={cls?.is_active ?? true} className="h-4 w-4 accent-[hsl(var(--primary))]" /> {t("class.active")}</label>
-        <label className="flex items-center gap-2"><input type="checkbox" name="is_free" checked={isFree} onChange={(e) => setFree(e.target.checked)} disabled={type === "Free Seminar"} className="h-4 w-4 accent-[hsl(var(--primary))]" /> {t("class.free")}</label>
       </div>
       <SubmitButton pendingText={tc("actions.saving")}>{cls ? t("class.save") : t("class.create")}</SubmitButton>
     </ActionForm>

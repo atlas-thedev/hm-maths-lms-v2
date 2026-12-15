@@ -13,3 +13,4 @@ storage-data
 .env.deploy
 .secrets/
 .next.bak
+.next.before-*

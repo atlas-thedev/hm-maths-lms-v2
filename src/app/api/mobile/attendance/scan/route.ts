@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { absolute } from "@/lib/seo";
 import { asService } from "@/lib/db/pg";
 import { verifyQrToken } from "@/lib/qr";
 import { createAdminClient } from "@/lib/db/admin";
@@ -111,9 +112,7 @@ export async function POST(req: NextRequest) {
     if (result.p.avatar_path) {
       const signed = await createAdminClient().storage.from("avatars").createSignedUrl(result.p.avatar_path, 3600);
       if (signed.data?.signedUrl) {
-        photoUrl = signed.data.signedUrl.startsWith("http")
-          ? signed.data.signedUrl
-          : `https://hasithamathx.lk${signed.data.signedUrl}`;
+        photoUrl = absolute(signed.data.signedUrl);
       }
     }
 

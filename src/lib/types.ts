@@ -1,4 +1,5 @@
 import type { ClassType, NoticeTag, Town } from "./constants";
+import type { StudyPackBannerConfig } from "./banner";
 
 export type Role = "student" | "admin" | "owner" | "developer" | "superadmin";
 export type EnrollmentStatus = "pending" | "approved" | "rejected";
@@ -47,6 +48,8 @@ export interface ClassRow {
   banner_config: import("./banner").BannerConfig | null;
   is_active: boolean;
   is_free: boolean;
+  /** Empty means free for every batch when is_free is true. */
+  free_batch_years: number[];
   created_at: string;
 }
 
@@ -202,10 +205,13 @@ export interface RecordingUnlock {
 
 export interface StudyPack {
   id: string;
+  is_recording_pack: boolean;
+  video_count: number;
   title: string;
   description: string | null;
   target_year: number | null;
   banner_url: string | null;
+  banner_config: StudyPackBannerConfig | null;
   price: number;
   start_month: string;
   months: number;
@@ -215,6 +221,18 @@ export interface StudyPack {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface StudyPackVideoInput {
+  title: string;
+  link: string;
+}
+
+export interface StudyPackRecordingPromotion {
+  pack_id: string;
+  paid_month: string | null;
+  paid_year: number;
+  expires_at: string;
 }
 
 export interface StudyPackClassItem {

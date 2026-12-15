@@ -47,11 +47,11 @@ const controlButton = "grid h-11 w-11 shrink-0 place-items-center rounded-full t
  *    reached YouTube could not open youtube.com or a new tab;
  *  - a full-size shield sits above the iframe so it never receives a click; our own controls
  *    drive the video through the IFrame API;
- *  - a cover hides YouTube's pause / end screens, and the watermark stays on top in fullscreen.
+ *  - the watermark stays on top in fullscreen, including when a recording is paused.
  */
-export function VideoPlayer({ videoId, lessonId, watermark, title, live = false, protect = false }: {
+export function VideoPlayer({ videoId, lessonId, packVideo, watermark, title, live = false, protect = false }: {
   /** Live streams pass the id directly. Recordings pass `lessonId` instead and the id is fetched when the player opens (it is not in the page HTML). */
-  videoId?: string; lessonId?: string; watermark?: Watermark | null; title: string; live?: boolean;
+  videoId?: string; lessonId?: string; packVideo?: { id: string; packId: string }; watermark?: Watermark | null; title: string; live?: boolean;
   /** Students: lock the player if the watermark is tampered with, pause while developer tools are open. */
   protect?: boolean;
 }) {
@@ -83,9 +83,9 @@ export function VideoPlayer({ videoId, lessonId, watermark, title, live = false,
   const msgLimit = t("limit"), msgLoadError = t("loadError");
   // Recordings: ask the server for the YouTube id (it checks that this student may watch the lesson).
   useEffect(() => {
-    if (videoId || !lessonId) return;
+    if (videoId || (!lessonId && !packVideo)) return;
     let cancelled = false;
-    fetch(`/api/video/${lessonId}`, { cache: "no-store", credentials: "same-origin" })
+    fetch(packVideo ? "/api/study-pack-video/" + packVideo.id + "?pack=" + packVideo.packId : "/api/video/" + lessonId, { cache: "no-store", credentials: "same-origin" })
       .then(async (r) => {
         if (cancelled) return;
         if (r.ok) { setYtId(((await r.json()) as { id: string }).id); return; }
@@ -93,7 +93,7 @@ export function VideoPlayer({ videoId, lessonId, watermark, title, live = false,
       })
       .catch(() => { if (!cancelled) setLoadError(msgLoadError); });
     return () => { cancelled = true; };
-  }, [videoId, lessonId, msgLimit, msgLoadError]);
+  }, [videoId, lessonId, packVideo, msgLimit, msgLoadError]);
 
   // Build the embed URL on the client (origin is required by the IFrame API).
   useEffect(() => {
@@ -158,10 +158,10 @@ export function VideoPlayer({ videoId, lessonId, watermark, title, live = false,
       messages: { tamper: msgTamper, devtools: msgDevtools },
       onTap: () => actions.current.tap(), onDoubleTap: () => actions.current.dbl(),
       pause: () => { try { playerRef.current?.pauseVideo(); playerRef.current?.mute(); } catch { /* player not ready */ } },
-      report: (kind) => { try { navigator.sendBeacon("/api/video/event", new Blob([JSON.stringify({ kind, lessonId: lessonId ?? null })], { type: "application/json" })); } catch { /* ignore */ } },
+      report: (kind) => { if (packVideo) return; try { navigator.sendBeacon("/api/video/event", new Blob([JSON.stringify({ kind, lessonId: lessonId ?? null })], { type: "application/json" })); } catch { /* ignore */ } },
     });
     return g.stop;
-  }, [label, protect, lessonId, msgTamper, msgDevtools]);
+  }, [label, protect, lessonId, packVideo, msgTamper, msgDevtools]);
 
   const playing = state === 1 || state === 3;
   const reveal = useCallback(() => {
@@ -227,7 +227,7 @@ export function VideoPlayer({ videoId, lessonId, watermark, title, live = false,
     toggle(); reveal();
   };
   actions.current.dbl = toggleFs;
-  const covered = !ready || state === -1 || state === 0 || state === 2 || state === 5;
+  const covered = !ready || state === -1 || state === 0 || state === 5 || (live && state === 2);
 
   return (
     <div
@@ -257,7 +257,7 @@ export function VideoPlayer({ videoId, lessonId, watermark, title, live = false,
         />
       )}
 
-      {/* Cover over YouTube's own start / pause / end screens (suggested videos, "Watch on YouTube"). */}
+      {/* Cover YouTube's start and end screens, and the paused live player. */}
       {covered && (
         <button type="button" onClick={toggle} aria-label={state === 0 ? t("replay") : t("play")}
           className="absolute inset-0 z-[6] grid place-items-center bg-black pb-12 sm:pb-0">

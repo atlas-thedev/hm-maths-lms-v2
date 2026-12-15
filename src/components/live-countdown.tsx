@@ -20,8 +20,8 @@ function split(ms: number) {
  * (start − 20 min), so the link cannot be read from the page source early. When the countdown
  * reaches zero we refresh the server component to receive it.
  */
-export function LiveCountdown({ title, startISO, endISO, liveUrl, serverNow, watermark, protect = false }: {
-  title: string; startISO: string; endISO: string; liveUrl: string | null; serverNow: string; watermark: Watermark; protect?: boolean;
+export function LiveCountdown({ title, startISO, endISO, liveUrl, serverNow, watermark, protect = false, showJoinStatus = true }: {
+  title: string; startISO: string; endISO: string; liveUrl: string | null; serverNow: string; watermark: Watermark; protect?: boolean; showJoinStatus?: boolean;
 }) {
   const tr = useT("common.live");
   const ts = useT("common.schedule");
@@ -45,6 +45,8 @@ export function LiveCountdown({ title, startISO, endISO, liveUrl, serverNow, wat
       router.refresh();
     }
   }, [now, unlock, end, liveUrl, router]);
+
+  if (!showJoinStatus && !liveUrl) return null;
 
   if (now >= end) {
     return <p className="text-sm text-muted-foreground">{tr("ended")}</p>;

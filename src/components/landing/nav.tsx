@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { SnowControl } from "@/components/snowfall";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,7 @@ export function LandingNav({ account }: { account: "guest" | "student" | "admin"
           })}
         </div>
         <div className="flex items-center gap-1.5">
+          <SnowControl className="hidden sm:flex" />
           <LanguageSwitcher className="hidden sm:inline-flex" />
           {account === "guest" && <Link href="/register" className="hidden rounded-xl px-4 py-2.5 text-[13px] font-semibold text-teal-700 transition hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-white/5 md:inline-flex">{t("register")}</Link>}
           <Link href={cta.href} className="group inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-700 to-teal-600 px-4 py-2.5 text-[13px] font-semibold text-white shadow-md shadow-teal-600/25 transition hover:-translate-y-px hover:shadow-lg hover:shadow-teal-600/30">
@@ -79,6 +81,7 @@ export function LandingNav({ account }: { account: "guest" | "student" | "admin"
               className="m-3 rounded-3xl border border-white/70 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-slate-950" onClick={(e) => e.stopPropagation()}>
               <div className="mb-4 flex items-center justify-between">
                 <Logo />
+                <SnowControl className="ml-auto sm:hidden" />
                 <button type="button" onClick={() => setOpen(false)} aria-label={t("close")} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-teal-50 dark:text-slate-300 dark:hover:bg-white/10">
                   <X className="h-5 w-5" />
                 </button>

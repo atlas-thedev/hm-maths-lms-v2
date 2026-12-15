@@ -6,11 +6,12 @@ import { ChatMessages, Face, request, type Chat } from "@/components/support/sha
 import { cn } from "@/lib/utils";
 
 type Item = { id: string; name: string; contact: string; category: "slip" | "bug" | "other"; status: "open" | "closed"; updatedAt: string; studentId: string | null; unread: boolean; preview: string | null };
-export function SupportInbox({ staffId }: { staffId: string }) {
+type StaffChat = Chat & { readToken?: string | null };
+export function SupportInbox({ staffId, initialId }: { staffId: string; initialId: string | null }) {
   const t = useT("support");
   const [items, setItems] = useState<Item[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [chat, setChat] = useState<Chat | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialId);
+  const [chat, setChat] = useState<StaffChat | null>(null);
   const [joined, setJoined] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,10 +35,39 @@ export function SupportInbox({ staffId }: { staffId: string }) {
   useEffect(() => {
     if (!selected) return;
     let cancelled = false;
-    const refresh = async () => { try { const d = await request<{ chat: Chat | null }>(`/api/support/admin?id=${encodeURIComponent(selected)}`); if (!cancelled) { setChat(d.chat); setError(""); if (d.chat?.conversation.status === "closed") setJoined(false); } } catch { if (!cancelled) setError(t("error")); } };
+    const refresh = async () => {
+      try {
+        const d = await request<{ chat: StaffChat | null }>(`/api/support/admin?id=${encodeURIComponent(selected)}`);
+        if (cancelled) return;
+        setChat(d.chat);
+        setError("");
+        if (d.chat?.conversation.status === "closed") setJoined(false);
+      } catch {
+        if (!cancelled) setError(t("error"));
+      }
+    };
     void refresh(); const n = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 6000);
     return () => { cancelled = true; clearInterval(n); };
   }, [selected, t]);
+  useEffect(() => {
+    if (!selected || chat?.conversation.id !== selected || !chat.readToken) return;
+    let sent = false;
+    const markRead = async () => {
+      if (sent || document.visibilityState !== "visible") return;
+      sent = true;
+      try {
+        await request("/api/support/admin", { id: selected, action: "read", readToken: chat.readToken });
+        window.dispatchEvent(new Event("hm:support-changed"));
+        void list();
+      } catch {
+        // A failed receipt is retried when the next poll returns an unread chat.
+        sent = false;
+      }
+    };
+    void markRead();
+    document.addEventListener("visibilitychange", markRead);
+    return () => document.removeEventListener("visibilitychange", markRead);
+  }, [selected, chat, list]);
   useEffect(() => {
     if (!selected || !joined) return;
     let cancelled = false;
@@ -52,6 +82,7 @@ export function SupportInbox({ staffId }: { staffId: string }) {
     setBusy(true); setError("");
     try {
       const d = await request<{ chat?: Chat; deleted?: boolean }>("/api/support/admin", { id: selected, action, ...(action === "send" ? { message } : {}) });
+      window.dispatchEvent(new Event("hm:support-changed"));
       if (d.deleted) { select(null); void list(); return; }
       if (!d.chat) throw new Error("Chat unavailable");
       setChat(d.chat);
@@ -62,7 +93,15 @@ export function SupportInbox({ staffId }: { staffId: string }) {
     } catch { setError(t("error")); }
     finally { setBusy(false); }
   }
-  function select(id: string | null) { setJoined(false); setSelected(id); setChat(null); setMessage(""); setError(""); }
+  function select(id: string | null) {
+    if (id === selected && chat) return;
+    if (initialId) window.history.replaceState(null, "", id ? `/admin/support?id=${encodeURIComponent(id)}` : "/admin/support");
+    setJoined(false);
+    setSelected(id);
+    setChat(null);
+    setMessage("");
+    setError("");
+  }
   const [filter, setFilter] = useState<"all" | "open" | "closed">("all");
   const [linkOpen, setLinkOpen] = useState(false);
   const [btnLabel, setBtnLabel] = useState("");

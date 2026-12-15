@@ -12,6 +12,7 @@ import { cn, whatsappLink } from "@/lib/utils";
 import { SL_DISTRICTS, SL_VIEWBOX } from "./sl-map-data";
 import { Sticker } from "./sticker";
 import { Magnetic, SplitReveal } from "./motion-kit";
+import { LandingSnow } from "@/components/snowfall";
 import { HeroBanner } from "./hero-banner";
 import { HeroIntakeCard } from "./hero-intake-card";
 import { HeroPortrait, HeroSilhouettes } from "./hero-silhouettes";
@@ -81,6 +82,7 @@ export function HomeHero({ account, stats, photo, heroPromo }: { account: "guest
   return (
     <section id="home" className="relative scroll-mt-24 overflow-hidden bg-landing-hero pb-20 pt-20 text-white sm:pt-24 lg:pb-24">
       <HeroSilhouettes showLeftSilhouette={!heroPromo.enabled} />
+      <LandingSnow />
       <div className="container relative z-10 flex max-w-6xl flex-col items-center gap-5 pt-4 lg:items-start lg:gap-0 lg:pt-14">
         <div className="w-full lg:w-[48%]"><HeroBanner /></div>
         {heroPromo.enabled && (

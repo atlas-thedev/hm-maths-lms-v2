@@ -2,15 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { randomInt } from "node:crypto";
+import { recordingKey, type PackConfig, type PackVideo } from "@/lib/recording-packs";
+import { randomInt, randomUUID } from "node:crypto";
 import { canDeleteAccount, isDeveloperRole, isOwnerRole, requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/db/admin";
+import { grantEnrollment, reviewEnrollment } from "@/lib/enrollment-review";
+import { asRole, asService } from "@/lib/db/pg";
 import { AL_YEARS, CLASS_TYPES, GRANT_DAY_OPTIONS, NOTICE_TAGS } from "@/lib/constants";
 import { townKeys } from "@/lib/centers";
-import { normalizeBannerConfig } from "@/lib/banner";
+import { normalizeBannerConfig, normalizeStudyPackBannerConfig } from "@/lib/banner";
 import { getCenters } from "@/lib/settings";
 import type { ActionState } from "@/lib/types";
-import { colomboLocalToISO, currentMonth, normalizeMobile, toStudentId } from "@/lib/utils";
+import { colomboLocalToISO, currentMonth, isoToColomboLocal, normalizeMobile, toStudentId } from "@/lib/utils";
 import { youtubeId } from "@/lib/youtube";
 import { getT } from "@/i18n/server";
 
@@ -39,13 +42,20 @@ function bannerConfigOf(raw: string | null) {
 }
 
 export async function saveClassAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const { db, profile } = await requireAdmin();
+  const { db, profile, user } = await requireAdmin();
   const denied = await ownerOnly(profile.role);
   if (denied) return denied;
   const id = optStr(fd, "id");
   const class_type = str(fd, "class_type");
   const town = optStr(fd, "town");
   const is_free = bool(fd, "is_free") || class_type === "Free Seminar";
+  const freeAccess = str(fd, "free_access");
+  const free_batch_years = is_free && freeAccess === "selected"
+    ? [...new Set(fd.getAll("free_batch_years").map(Number))].sort((a, b) => a - b)
+    : [];
+  if (is_free && freeAccess === "selected" && (
+    !free_batch_years.length || free_batch_years.some((year) => !Number.isInteger(year) || year < 2020 || year > 2040)
+  )) return { error: await m("freeBatchYears") };
   const fee = is_free ? 0 : Number(str(fd, "fee") || 0);
   const row = {
     title: str(fd, "title"),
@@ -62,6 +72,7 @@ export async function saveClassAction(_p: ActionState, fd: FormData): Promise<Ac
     banner_config: bannerConfigOf(optStr(fd, "banner_config")),
     is_active: bool(fd, "is_active"),
     is_free,
+    free_batch_years,
   };
   if (row.title.length < 3) return { error: await m("titleRequired") };
   if (!(CLASS_TYPES as readonly string[]).includes(class_type)) return { error: await m("classType") };
@@ -85,19 +96,41 @@ export async function saveClassAction(_p: ActionState, fd: FormData): Promise<Ac
     ? db.from("class_live_defaults").upsert({ class_id: classId, live_url: defaultLink, updated_at: new Date().toISOString() })
     : db.from("class_live_defaults").delete().eq("class_id", classId);
 
+  if (class_type === "Combo") {
+    const children = [...new Set(fd.getAll("combo_items").map(x => String(x).toLowerCase()))];
+    if (children.length < 2 || children.some(x => !UUID_RE.test(x) || x === id)) return { error: await m("comboClasses") };
+    // Save the class and its membership together so a failed edit cannot empty a live combo.
+    let saved: string | null;
+    try {
+      saved = await asRole({ role: "authenticated", sub: user.id }, async c => {
+        const valid = await c.query("select id from public.classes where id = any($1::uuid[]) and class_type <> 'Combo' for share", [children]);
+        if (valid.rowCount !== children.length) return null;
+        const fields = "title, description, class_type, target_year, town, fee, schedule, schedule_days, start_time, duration_minutes, banner_url, banner_config, is_active, is_free, free_batch_years";
+        const values = `select ${fields} from jsonb_populate_record(null::public.classes, $1::jsonb)`;
+        const result = id
+          ? await c.query(`update public.classes set (${fields}) = (${values}) where id = $2 returning id`, [row, id])
+          : await c.query(`insert into public.classes (${fields}) ${values} returning id`, [row]);
+        const comboId: string = result.rows[0].id;
+        await c.query("insert into public.combo_items (combo_id, class_id) select $1, unnest($2::uuid[]) on conflict do nothing", [comboId, children]);
+        await c.query("delete from public.combo_items where combo_id = $1 and class_id <> all($2::uuid[])", [comboId, children]);
+        return comboId;
+      });
+    } catch {
+      return { error: await m(id ? "fail.saveClass" : "fail.createClass") };
+    }
+    if (!saved) return { error: await m("comboClasses") };
+    const { error } = await saveLink(saved);
+    if (error) return fail(error, await m("fail.saveClass"));
+    revalidatePath("/", "layout");
+    if (!id) redirect(`/admin/classes/${saved}`);
+    return { ok: true, message: await m("classSaved") };
+  }
+
   if (id) {
     const { error } = await db.from("classes").update(row).eq("id", id);
     if (error) return fail(error, await m("fail.saveClass"));
     const { error: linkErr } = await saveLink(id);
     if (linkErr) return fail(linkErr, await m("fail.saveClass"));
-
-    if (class_type === "Combo") {
-      const comboItemIds = fd.getAll("combo_items").map(String).filter((x) => UUID_RE.test(x));
-      await db.from("combo_items").delete().eq("combo_id", id);
-      if (comboItemIds.length > 0) {
-        await db.from("combo_items").insert(comboItemIds.map((cid) => ({ combo_id: id, class_id: cid })));
-      }
-    }
 
     revalidatePath("/admin/classes", "layout");
     revalidatePath("/", "layout");
@@ -106,13 +139,6 @@ export async function saveClassAction(_p: ActionState, fd: FormData): Promise<Ac
   const { data, error } = await db.from("classes").insert(row).select("id").single();
   if (error) return fail(error, await m("fail.createClass"));
   await saveLink(data.id);
-
-  if (class_type === "Combo") {
-    const comboItemIds = fd.getAll("combo_items").map(String).filter((x) => UUID_RE.test(x));
-    if (comboItemIds.length > 0) {
-      await db.from("combo_items").insert(comboItemIds.map((cid) => ({ combo_id: data.id, class_id: cid })));
-    }
-  }
 
   revalidatePath("/", "layout");
   redirect(`/admin/classes/${data.id}`);
@@ -223,64 +249,15 @@ export async function deleteLessonAction(_p: ActionState, fd: FormData): Promise
 
 // ─────────────────────────── Enrollments ───────────────────────────
 export async function reviewEnrollmentAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const { db } = await requireAdmin();
+  const { user } = await requireAdmin();
   const decision = str(fd, "decision");
   if (decision !== "approved" && decision !== "rejected") return { error: await m("decision") };
-  const explicitNote = optStr(fd, "admin_note");
-  const updatePayload: { status: string; admin_note?: string | null } = { status: decision };
-  if (explicitNote !== null) {
-    updatePayload.admin_note = explicitNote;
-  } else if (decision === "rejected") {
-    updatePayload.admin_note = "Slip unclear or amount incorrect. Please re-upload.";
+  try {
+    await reviewEnrollment(user.id, str(fd, "id"), decision, optStr(fd, "admin_note"));
+  } catch {
+    return { error: await m("fail.update") };
   }
-  const { error } = await db.from("enrollments").update(updatePayload).eq("id", str(fd, "id"));
-  if (error) return fail(error, await m("fail.update"));
-
-  if (decision === "approved") {
-    // (This used to also select `notes, attendance_mode`, which enrollments doesn't have, so the query failed
-    // and combo months were never copied to the child classes.)
-    const { data: enrollmentRow } = await db
-      .from("enrollments")
-      .select("student_id, class_id, month, slip_url, bank_ref, access_until, admin_note")
-      .eq("id", str(fd, "id"))
-      .maybeSingle();
-
-    if (enrollmentRow) {
-      const { data: items } = await db.from("combo_items").select("class_id").eq("combo_id", enrollmentRow.class_id);
-      if (items && items.length > 0) {
-        const modeTag = String(enrollmentRow.admin_note ?? "").match(/\[(භෞතිකව:[^\]]+|Online)\]/i)?.[0] ?? "";
-        const childNote = [modeTag, `Combo Pack (${enrollmentRow.class_id})`].filter(Boolean).join(" ");
-        for (const item of items) {
-          const { data: existingChild } = await db
-            .from("enrollments")
-            .select("id, status, amount")
-            .eq("student_id", enrollmentRow.student_id)
-            .eq("class_id", item.class_id)
-            .eq("month", enrollmentRow.month)
-            .maybeSingle();
-          if (existingChild && existingChild.status === "approved" && Number(existingChild.amount ?? 0) > 0) {
-            await db.from("enrollments").update({ access_until: enrollmentRow.access_until }).eq("id", existingChild.id);
-          } else {
-            await db.from("enrollments").upsert(
-              {
-                student_id: enrollmentRow.student_id,
-                class_id: item.class_id,
-                month: enrollmentRow.month,
-                status: "approved",
-                amount: 0,
-                admin_note: childNote,
-                slip_url: enrollmentRow.slip_url,
-                bank_ref: enrollmentRow.bank_ref,
-                access_until: enrollmentRow.access_until,
-              },
-              { onConflict: "student_id,class_id,month" },
-            );
-          }
-        }
-      }
-    }
-  }
-
+  revalidatePath("/dashboard", "layout");
   revalidatePath("/admin", "layout");
   return { ok: true, message: decision === "approved" ? await m("approved") : await m("rejected") };
 }
@@ -304,7 +281,7 @@ function grantUntil(fd: FormData): string | null {
 
 /** Grant access without a slip (cash payments at physical centers, or an old month for a chosen length). */
 export async function grantAccessAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const { db } = await requireAdmin();
+  const { db, user } = await requireAdmin();
   const who = toStudentId(str(fd, "student")).toUpperCase().replace(/[^A-Z0-9/-]/g, "").slice(0, 30);
   if (!who) return { error: await m("noStudent") };
   const classId = str(fd, "class_id");
@@ -319,31 +296,10 @@ export async function grantAccessAction(_p: ActionState, fd: FormData): Promise<
   const student = hits?.[0];
   if (!student) return { error: await m("noStudent") };
   const { data: cls } = await db.from("classes").select("fee").eq("id", classId).maybeSingle();
-  const { error } = await db.from("enrollments").upsert(
-    { student_id: student.id, class_id: classId, month, status: "approved", amount: cls?.fee ?? null, admin_note: "Paid at class (cash)", access_until: accessUntil },
-    { onConflict: "student_id,class_id,month" },
-  );
-  if (error) return fail(error, await m("fail.grant"));
-
-  const { data: items } = await db.from("combo_items").select("class_id").eq("combo_id", classId);
-  if (items && items.length > 0) {
-    for (const item of items) {
-      const { data: existingChild } = await db
-        .from("enrollments")
-        .select("id, status, amount")
-        .eq("student_id", student.id)
-        .eq("class_id", item.class_id)
-        .eq("month", month)
-        .maybeSingle();
-      if (existingChild && existingChild.status === "approved" && Number(existingChild.amount ?? 0) > 0) {
-        await db.from("enrollments").update({ access_until: accessUntil }).eq("id", existingChild.id);
-      } else {
-        await db.from("enrollments").upsert(
-          { student_id: student.id, class_id: item.class_id, month, status: "approved", amount: 0, admin_note: `Paid at class (cash) · Combo Pack (${classId})`, access_until: accessUntil },
-          { onConflict: "student_id,class_id,month" },
-        );
-      }
-    }
+  try {
+    await grantEnrollment(user.id, { studentId: student.id, classId, month, amount: cls?.fee ?? null, note: "Paid at class (cash)", accessUntil });
+  } catch {
+    return { error: await m("fail.grant") };
   }
 
   revalidatePath("/admin", "layout");
@@ -555,7 +511,7 @@ export async function saveProductAction(_p: ActionState, fd: FormData): Promise<
   if (!row.title) return { error: await m("titleRequired") };
   const { error } = id ? await db.from("products").update(row).eq("id", id) : await db.from("products").insert(row);
   if (error) return fail(error, await m("fail.saveProduct"));
-  revalidatePath("/admin/store");
+  revalidatePath("/admin/classes");
   revalidatePath("/store");
   return { ok: true, message: await m("productSaved") };
 }
@@ -566,7 +522,7 @@ export async function deleteProductAction(_p: ActionState, fd: FormData): Promis
   if (denied) return denied;
   const { error } = await db.from("products").delete().eq("id", str(fd, "id"));
   if (error) return { error: await m("productHasOrders") };
-  revalidatePath("/admin/store");
+  revalidatePath("/admin/classes");
   return { ok: true, message: await m("productDeleted") };
 }
 
@@ -704,7 +660,7 @@ export async function updateRecordingUnlockAction(_p: ActionState, fd: FormData)
 const PACK_BANNER_RE = /^\/api\/storage\/public\/class-banners\/packs\/[A-Za-z0-9_.-]+$/;
 
 export async function saveStudyPackAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const { db, profile } = await requireAdmin();
+  const { profile } = await requireAdmin();
   const id = optStr(fd, "id");
   if (id && !UUID_RE.test(id)) return { error: await m("studyPack.invalid") };
 
@@ -718,17 +674,41 @@ export async function saveStudyPackAction(_p: ActionState, fd: FormData): Promis
   const price = Number(str(fd, "price") || 0);
   if (!Number.isFinite(price) || price < 0) return { error: await m("fee") };
 
-  const start_month = str(fd, "start_month");
+  const isRecordingPack = fd.get("pack_type") === "recordings";
+  const start_month = isRecordingPack ? currentMonth() : str(fd, "start_month");
   if (!MONTH_RE.test(start_month)) return { error: await m("month") };
 
-  const months = optInt(fd, "months") ?? 1;
+  const months = isRecordingPack ? 1 : optInt(fd, "months") ?? 1;
   if (!Number.isInteger(months) || months < 1 || months > 12) return { error: await m("studyPack.months") };
 
   const classIds = [...new Set(fd.getAll("class_ids").map((v) => String(v).trim()).filter((v) => UUID_RE.test(v)))];
-  if (!classIds.length) return { error: await m("studyPack.classesRequired") };
+  if (!isRecordingPack && !classIds.length) return { error: await m("studyPack.classesRequired") };
+
+  const links = isRecordingPack ? fd.getAll("video_link") : [];
+  const labels = isRecordingPack ? fd.getAll("video_title") : [];
+  if (isRecordingPack && (!links.length || links.length > 100 || labels.length !== links.length)) {
+    return { error: await m("studyPack.videoCount") };
+  }
+  const videos: PackVideo[] = [];
+  for (const [position, link] of links.entries()) {
+    const id = typeof link === "string" ? youtubeId(link) : null;
+    if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id) || videos.some((video) => video.youtube_id === id)) {
+      return { error: await m("studyPack.videoLink", { line: position + 1 }) };
+    }
+    const label = labels[position];
+    const title = typeof label === "string" ? label.trim().slice(0, 160) : "";
+    videos.push({ title: title || await m("studyPack.videoTitle", { n: position + 1 }), youtube_id: id, id: randomUUID() });
+  }
 
   const banner_url = optStr(fd, "banner_url");
   if (banner_url && !PACK_BANNER_RE.test(banner_url)) return { error: await m("studyPack.banner") };
+  const rawBannerConfig = optStr(fd, "banner_config");
+  let banner_config = null;
+  if (rawBannerConfig) {
+    try { banner_config = normalizeStudyPackBannerConfig(JSON.parse(rawBannerConfig)); }
+    catch { return { error: await m("studyPack.banner") }; }
+    if (!banner_config) return { error: await m("studyPack.banner") };
+  }
 
   const saleEndsDate = optStr(fd, "sale_ends_on");
   let sale_ends_at: string | null = null;
@@ -738,42 +718,55 @@ export async function saveStudyPackAction(_p: ActionState, fd: FormData): Promis
     if (!sale_ends_at) return { error: await m("studyPack.saleEnds") };
   }
 
-  const row = {
-    title,
-    description,
-    target_year,
-    banner_url,
-    price,
-    start_month,
-    months,
-    include_past_recordings: bool(fd, "include_past_recordings"),
-    sale_ends_at,
-    is_active: id ? bool(fd, "is_active") : true,
-  };
-
-  let packId = id;
-  if (id) {
-    const { error } = await db.from("study_packs").update(row).eq("id", id);
-    if (error) return fail(error, await m("fail.saveStudyPack"));
-    await db.from("study_pack_items").delete().eq("pack_id", id);
-  } else {
-    const { data, error } = await db.from("study_packs").insert({ ...row, created_by: profile.id }).select("id").single();
-    if (error || !data) return fail(error, await m("fail.saveStudyPack"));
-    packId = data.id as string;
+  const isActive = id ? bool(fd, "is_active") : true;
+  let packId: string;
+  try {
+    packId = await asService(async (c) => {
+      // Lock the parent first so concurrent edits cannot change a bundle into a video pack.
+      const savedId = id || randomUUID();
+      const key = recordingKey(savedId);
+      const values = [title, description, target_year, banner_url, banner_config, price, sale_ends_at,
+        isActive, start_month, months, !isRecordingPack && bool(fd, "include_past_recordings"), savedId];
+      let config: PackConfig | undefined;
+      if (id) {
+        const existing = await c.query("select id from public.study_packs where id=$1 for update", [id]);
+        config = (await c.query<{ value: PackConfig }>("select value from public.system_settings where key=$1", [key])).rows[0]?.value;
+        if (!existing.rowCount || Boolean(config) !== isRecordingPack) throw new Error("Invalid pack type");
+        await c.query(`update public.study_packs set title=$1, description=$2, target_year=$3, banner_url=$4,
+          banner_config=$5, price=$6, sale_ends_at=$7, is_active=$8, start_month=$9, months=$10,
+          include_past_recordings=$11 where id=$12`, values);
+      } else {
+        await c.query(`insert into public.study_packs (title, description, target_year, banner_url,
+          banner_config, price, sale_ends_at, is_active, start_month, months, include_past_recordings, id, created_by)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, [...values, profile.id]);
+      }
+      if (isRecordingPack) {
+        for (const video of videos) {
+          video.id = config?.videos.find(v => v.youtube_id === video.youtube_id)?.id ?? video.id;
+        }
+        await c.query(`insert into public.system_settings (key, value, updated_by) values ($1,$2,$3)
+          on conflict (key) do update set value=excluded.value, updated_by=excluded.updated_by, updated_at=now()`,
+          [key, JSON.stringify({ videos, rules: config?.rules ?? {} }), profile.id]);
+      } else {
+        await c.query("delete from public.study_pack_items where pack_id=$1", [savedId]);
+        await c.query("insert into public.study_pack_items (pack_id, class_id) select $1, unnest($2::uuid[])", [savedId, classIds]);
+      }
+      return savedId;
+    });
+  } catch (error) {
+    console.error("Save Study Pack", error);
+    return { error: await m("fail.saveStudyPack") };
   }
-
-  const { error: itemsErr } = await db.from("study_pack_items").insert(classIds.map((cid) => ({ pack_id: packId, class_id: cid })));
-  if (itemsErr) return fail(itemsErr, await m("fail.saveStudyPack"));
 
   const { recordAuditLog } = await import("@/lib/settings");
   await recordAuditLog({
     actorId: profile.id, actorName: profile.full_name, actorRole: profile.role,
     category: "settings", action: id ? "study_pack_update" : "study_pack_create", targetId: packId,
-    summary: `${id ? "Updated" : "Created"} Study Pack "${title}" (${start_month}, ${months}m, LKR ${price})`,
-    details: { classIds, ...row },
+    summary: (id ? "Updated" : "Created") + " Study Pack " + title,
+    details: { title, price, videoCount: videos.length, classIds, start_month, months },
   });
 
-  revalidatePath("/admin/store", "layout");
+  revalidatePath("/admin/classes");
   revalidatePath("/dashboard/store", "layout");
   revalidatePath("/store");
   return { ok: true, message: await m(id ? "studyPack.updated" : "studyPack.created") };
@@ -786,8 +779,12 @@ export async function updateStudyPackAction(_p: ActionState, fd: FormData): Prom
   if (!UUID_RE.test(id) || !["activate", "hide", "delete"].includes(op)) return { error: await m("studyPack.invalid") };
 
   if (op === "delete") {
-    const { error } = await db.from("study_packs").delete().eq("id", id);
-    if (error) return { error: await m("studyPack.hasOrders") };
+    try {
+      await asService(async c => {
+        await c.query("delete from public.study_packs where id=$1", [id]);
+        await c.query("delete from public.system_settings where key=$1", [recordingKey(id)]);
+      });
+    } catch { return { error: await m("studyPack.hasOrders") }; }
   } else {
     const { error } = await db.from("study_packs").update({ is_active: op === "activate" }).eq("id", id);
     if (error) return fail(error, await m("fail.saveStudyPack"));
@@ -800,10 +797,64 @@ export async function updateStudyPackAction(_p: ActionState, fd: FormData): Prom
     summary: `Study Pack: ${op}`,
   });
 
-  revalidatePath("/admin/store", "layout");
+  revalidatePath("/admin/classes");
   revalidatePath("/dashboard/store", "layout");
   revalidatePath("/store");
   return { ok: true, message: await m(`studyPack.${op === "delete" ? "deleted" : op === "activate" ? "activated" : "hidden"}`) };
+}
+
+export async function saveStudyPackRecordingRuleAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { profile } = await requireAdmin();
+  const packId = str(fd, "pack_id");
+  const paidYear = Number(str(fd, "paid_year"));
+  const op = str(fd, "op");
+  if (!UUID_RE.test(packId) || !["save", "remove"].includes(op)) return { error: await m("studyPack.invalid") };
+  if (!Number.isInteger(paidYear) || paidYear < 2020 || paidYear > 2040) return { error: await m("studyPack.year") };
+
+  const paidMonth = optStr(fd, "paid_month");
+  if (op === "save" && paidMonth && !MONTH_RE.test(paidMonth)) return { error: await m("month") };
+  const expiresLocal = str(fd, "expires_at");
+  const expiresAt = colomboLocalToISO(expiresLocal);
+  if (op === "save" && (!expiresAt || isoToColomboLocal(expiresAt) !== expiresLocal || Date.parse(expiresAt) <= Date.now())) {
+    return { error: await m("studyPack.ruleExpiry") };
+  }
+
+  try {
+    await asService(async (c) => {
+      const pack = await c.query("select id from public.study_packs where id=$1 for update", [packId]);
+      if (!pack.rowCount) throw new Error("Missing pack");
+      const key = recordingKey(packId);
+      const config = (await c.query<{ value: PackConfig }>("select value from public.system_settings where key=$1", [key])).rows[0]?.value;
+      if (config) {
+        if (op === "remove") delete config.rules[paidYear];
+        else config.rules[paidYear] = { pack_id: packId, paid_year: paidYear, paid_month: paidMonth, expires_at: expiresAt! };
+        await c.query("update public.system_settings set value=$1, updated_by=$2, updated_at=now() where key=$3",
+          [JSON.stringify(config), profile.id, key]);
+      } else if (op === "remove") {
+        await c.query("delete from public.study_pack_recording_promotions where pack_id=$1 and paid_year=$2", [packId, paidYear]);
+      } else {
+        if (paidMonth) throw new Error("Class bundles use year-based access");
+        await c.query(`insert into public.study_pack_recording_promotions (pack_id, paid_year, expires_at)
+          values ($1,$2,$3) on conflict (pack_id, paid_year) do update set expires_at=excluded.expires_at`,
+          [packId, paidYear, expiresAt]);
+      }
+    });
+  } catch (error) {
+    console.error("Study Pack recording rule", error);
+    return { error: await m("studyPack.ruleFailed") };
+  }
+
+  const { recordAuditLog } = await import("@/lib/settings");
+  await recordAuditLog({
+    actorId: profile.id, actorName: profile.full_name, actorRole: profile.role,
+    category: "settings", action: op === "remove" ? "study_pack_rule_remove" : "study_pack_rule_save", targetId: packId,
+    summary: op === "remove" ? "Removed complimentary Study Pack access" : "Saved complimentary Study Pack access",
+    details: { paidYear, expiresAt, paidMonth },
+  });
+
+  revalidatePath("/admin/classes");
+  revalidatePath("/dashboard", "layout");
+  return { ok: true, message: await m(op === "remove" ? "studyPack.ruleRemoved" : "studyPack.ruleSaved") };
 }
 
 export async function reviewPackOrderAction(_p: ActionState, fd: FormData): Promise<ActionState> {

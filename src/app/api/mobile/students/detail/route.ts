@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { grantEnrollment } from "@/lib/enrollment-review";
 import { asService } from "@/lib/db/pg";
 import { currentMonth } from "@/lib/utils";
 import { mobileJson, mobileOptions, requireMobileStaff } from "../../_auth";
@@ -91,33 +92,7 @@ export async function POST(req: NextRequest) {
 
     const accessUntil = new Date(Date.now() + days * 86_400_000).toISOString();
 
-    await asService(async (c) => {
-      await c.query(
-        `INSERT INTO public.enrollments (student_id, class_id, month, status, amount, admin_note, access_until, reviewed_by, reviewed_at)
-         VALUES ($1, $2, $3, 'approved', $4, $5, $6, $7, now())
-         ON CONFLICT (student_id, class_id, month) DO UPDATE
-           SET status = 'approved',
-               amount = COALESCE(EXCLUDED.amount, enrollments.amount),
-               admin_note = EXCLUDED.admin_note,
-               access_until = EXCLUDED.access_until,
-               reviewed_by = EXCLUDED.reviewed_by,
-               reviewed_at = now()`,
-        [studentId, classId, month, amount, note, accessUntil, staff.user.id]
-      );
-
-      // Unlock child classes if this is a Combo pack
-      const items = (await c.query("SELECT class_id FROM public.combo_items WHERE combo_id = $1", [classId])).rows;
-      for (const item of items) {
-        await c.query(
-          `INSERT INTO public.enrollments (student_id, class_id, month, status, amount, admin_note, access_until, reviewed_by, reviewed_at)
-           VALUES ($1, $2, $3, 'approved', 0, $4, $5, $6, now())
-           ON CONFLICT (student_id, class_id, month) DO UPDATE
-             SET status = 'approved', access_until = EXCLUDED.access_until, reviewed_by = EXCLUDED.reviewed_by, reviewed_at = now()`,
-          [studentId, item.class_id, month, `Combo Pack (${classId})`, accessUntil, staff.user.id]
-        );
-      }
-    });
-
+    await grantEnrollment(staff.user.id, { studentId, classId, month, amount, note, accessUntil });
     return mobileJson({ ok: true, message: "Class access approved & unlocked!" });
   } catch (e: any) {
     return mobileJson({ error: e?.message || "Failed to grant access" }, 500);

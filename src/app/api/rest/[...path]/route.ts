@@ -11,6 +11,10 @@ const PASS_RES = ["content-type", "content-range", "preference-applied", "locati
 /** Same-origin proxy to PostgREST that attaches the user's session token (browser never sees it). */
 async function proxy(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
+  // Submission writes must pass the paper route's access, deadline and finality checks.
+  if (path[0] === "paper_submissions" && !["GET", "HEAD"].includes(req.method)) {
+    return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+  }
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   const claims = await verifyJwt(token);

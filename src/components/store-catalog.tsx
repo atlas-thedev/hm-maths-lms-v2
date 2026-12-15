@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Clock, Film, Layers, Package } from "lucide-react";
 import type { ClassRow, Product, StudyPackWithItems } from "@/lib/types";
+import { StudyPackBanner } from "@/components/banner/study-pack-poster";
 import { ClassCard } from "@/components/class-card";
 import { StoreToolbar } from "@/components/store-toolbar";
 import { Badge, EmptyState, buttonVariants, cardVariants } from "@/components/ui";
 import { getFormat, getT } from "@/i18n/server";
 import { AL_YEARS } from "@/lib/constants";
+import { usesStudyPackTemplate } from "@/lib/banner";
 import { cn, formatLKR, shiftMonth } from "@/lib/utils";
 
 /** Per-class or per-pack state for the signed-in student: unlocked or waiting for review. */
@@ -200,6 +202,7 @@ export async function StoreCatalog({
               {packsForYear.map((p) => {
                 const savings = p.regularTotal > p.price ? p.regularTotal - p.price : 0;
                 const state = packOwned?.[p.id];
+                const hasPoster = usesStudyPackTemplate(p);
                 const packHref = isPublic
                   ? `/login?next=${encodeURIComponent(`/dashboard/store/pack/${p.id}`)}`
                   : `/dashboard/store/pack/${p.id}`;
@@ -211,20 +214,13 @@ export async function StoreCatalog({
                     className={cn(cardVariants({ variant: "interactive" }), "group flex h-full flex-col overflow-hidden")}
                   >
                     <div className="relative aspect-[16/8] overflow-hidden bg-gradient-brand">
-                      {p.banner_url ? (
-                        <Image src={p.banner_url} alt={p.title} fill sizes="(max-width: 768px) 100vw, 400px" className="object-cover transition duration-300 group-hover:scale-[1.03]" />
-                      ) : (
-                        <>
-                          <div className="bg-hex absolute inset-0 opacity-40" />
-                          <Layers className="absolute right-4 top-1/2 h-20 w-20 -translate-y-1/2 text-white/15" />
-                        </>
-                      )}
-                      <div className="absolute inset-x-3 top-3 flex flex-wrap items-center justify-between gap-2">
+                      <StudyPackBanner pack={p} sizes="(max-width: 768px) 100vw, 400px" className="transition duration-300 group-hover:scale-[1.03]" />
+                      <div className="absolute inset-x-3 top-3 z-10 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap gap-1.5">
-                          {p.target_year && (
+                          {!hasPoster && p.target_year && (
                             <span className={cn(pill, "bg-black/55 text-white")}>{p.target_year} A/L</span>
                           )}
-                          <span className={cn(pill, "bg-black/55 text-white")}>{t("packs.monthsCount", { n: p.months })}</span>
+                          {!hasPoster && !p.is_recording_pack && <span className={cn(pill, "bg-black/55 text-white")}>{t("packs.monthsCount", { n: p.months })}</span>}
                         </div>
                         {state === "owned" ? (
                           <span className={cn(pill, "bg-success text-white")}><CheckCircle2 className="h-3.5 w-3.5" /> {t("packs.owned")}</span>
@@ -245,7 +241,7 @@ export async function StoreCatalog({
                       <div className="space-y-2 text-xs">
                         <p className="flex items-center gap-1.5 font-semibold text-foreground/90">
                           <CalendarDays className="h-3.5 w-3.5 shrink-0 text-primary" />
-                          <span>{monthRangeLabel(p.start_month, p.months)}</span>
+                          <span>{p.is_recording_pack ? t("packs.videoCount", { n: p.video_count }) : monthRangeLabel(p.start_month, p.months)}</span>
                         </p>
                         <div className="flex flex-wrap gap-1">
                           {p.items.map((c) => (

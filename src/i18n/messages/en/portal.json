@@ -16,7 +16,8 @@
     "events": "Events",
     "channels": "Channels",
     "contact": "Contact us",
-    "faq": "FAQ"
+    "faq": "FAQ",
+    "studyPacks": "My Study Packs"
   },
   "crumbs": {
     "dashboard": "Dashboard",
@@ -37,7 +38,8 @@
     "events": "Events",
     "channels": "Channels",
     "contact": "Contact us",
-    "faq": "FAQ"
+    "faq": "FAQ",
+    "study-packs": "My Study Packs"
   },
   "dashboard": {
     "welcome": "Welcome Back, {name}",
@@ -148,7 +150,10 @@
       "soon": "Videos coming soon",
       "badge": "Free",
       "none": "No free seminars right now."
-    }
+    },
+    "nextPaper": "Next paper",
+    "paperDetails": "Paper details",
+    "upcomingPapers": "Upcoming papers"
   },
   "store": {
     "classesTitle": "Monthly class admissions",
@@ -177,7 +182,10 @@
     },
     "packs": {
       "title": "Study Packs",
-      "subtitle": "Multi-month class bundles at a discounted price — one bank slip unlocks every included class and month.",
+      "posterLabel": "Study Pack",
+      "posterMonth": "1 month",
+      "posterMonths": "{n} months",
+      "subtitle": "Buy a recording pack with one payment and watch it in My Study Packs.",
       "empty": "No Study Packs available yet",
       "emptyText": "Multi-month study packs will appear here when published.",
       "noMatch": "No Study Packs match this exam year",
@@ -197,6 +205,8 @@
       "classesList": "Classes unlocked",
       "pastNote": "Includes all earlier recordings of these classes while your pack is active.",
       "buyTitle": "Buy this Study Pack",
+      "accessTitle": "Study Pack access",
+      "includedUntil": "Your class payment includes these recordings through {date}.",
       "buyAmount": "Transfer {price} for this Study Pack.",
       "slip": "Bank slip (photo or PDF)",
       "uploadSlip": "Upload bank slip",
@@ -210,7 +220,14 @@
       "withdraw": "Withdraw slip",
       "approvedBanner": "You've unlocked this Study Pack! Open My Classes to start watching.",
       "goClasses": "Open My Classes",
-      "saleEnded": "This Study Pack offer has ended."
+      "saleEnded": "This Study Pack offer has ended.",
+      "videoCount": "{n} recordings",
+      "recordingDuration": "Watch for 40 days after your payment is approved.",
+      "recordingPoster": "Recordings",
+      "watchRecordings": "Watch recordings",
+      "recordingAccessUntil": "Access until {date} (Sri Lanka time)",
+      "myPacks": "My Study Packs",
+      "noMyPacks": "No recording packs available yet"
     },
     "filters": {
       "year": "Exam year",
@@ -240,6 +257,10 @@
     "title": "My Classes",
     "subtitle": "Your paid months, tap a card to watch the recordings and download the tutes.",
     "myId": "My Student ID",
+    "includedPacks": {
+      "title": "Included Study Pack recordings",
+      "until": "Included with your class payment through {date}."
+    },
     "empty": "Seems like you haven't registered to a class yet.",
     "emptyText": "Upload your bank slip from the Store. Your class unlocks here once the admin approves it.",
     "goStore": "Go to Store",
@@ -320,7 +341,8 @@
   },
   "free": {
     "title": "Free Zone",
-    "subtitle": "Free seminars, orientation videos and sample recordings, open to every registered student.",
+    "subtitle": "Watch free seminars and recordings available to you.",
+    "openClassroom": "Open classroom",
     "empty": "No free content yet",
     "emptyText": "Free seminars will appear here.",
     "week": "Week {n}",
@@ -432,6 +454,8 @@
     "new": "New",
     "empty": "No notifications",
     "emptyText": "You're all caught up.",
+    "recordingPackApproved": "{class} is now available in My Study Packs.",
+    "recordingPackRejected": "Your slip for {class} was not approved.",
     "kinds": {
       "payment_approved": {
         "title": "Payment approved",
@@ -632,7 +656,19 @@
       "daysHint": "Access from approval",
       "year": "A/L batch",
       "allYears": "All years"
-    }
+    },
+    "attendanceNote": "In-person classes and reduced fees",
+    "centerNote": "Choose your centre under Attendance mode if you attend in person.",
+    "discountNote": "If you are paying the reduced fee for returning students, enter your old student number under Notes.",
+    "attendance": "Attendance mode",
+    "attendanceHint": "Students attending in person also get access to live online classes and full recordings.",
+    "onlineAttendance": "Online only (live classes and recordings)",
+    "physicalPanadura": "In person · Sakya, Panadura",
+    "physicalHorana": "In person · Vidula, Horana",
+    "physicalMathugama": "In person · Panola, Mathugama",
+    "physicalKalutara": "In person · Rasanya, Kalutara",
+    "oldId": "Notes or previous student number",
+    "oldIdPlaceholder": "Previous student number or other details"
   },
   "order": {
     "amount": "{price} × quantity (+ courier if applicable)",
@@ -790,7 +826,11 @@
     "empty": "No marks for this selection yet.",
     "you": "You",
     "howPoints": "Each paper adds its percentage to your points (e.g. 78% = 78 points). Ties share the same rank.",
-    "repeatNote": "Students re-sitting the A/L are listed under the year they are sitting now, marked e.g. 2nd attempt."
+    "repeatNote": "Students re-sitting the A/L are listed under the year they are sitting now, marked e.g. 2nd attempt.",
+    "paperMode": "Paper mode",
+    "physicalHall": "In the hall",
+    "onlinePapers": "Online papers",
+    "modeHint": "Rankings are calculated separately for the hall and online categories."
   },
   "papers": {
     "title": "Papers & Marks",
@@ -843,7 +883,9 @@
       "average": "Average"
     },
     "rankIslandShort": "#{rank} of {n} all-island",
-    "rankTownShort": "#{rank} of {n} · {town}"
+    "rankTownShort": "#{rank} of {n} · {town}",
+    "boardLoading": "Loading rankings…",
+    "boardRetry": "Try loading rankings again"
   },
   "events": {
     "title": "Events",
@@ -876,5 +918,61 @@
     "classes": "Classes",
     "papers": "Papers",
     "store": "Store"
+  },
+  "weeklyPaper": {
+    "title": "Submit answers",
+    "classTitle": "Class papers",
+    "backToClass": "Back to class papers",
+    "results": "Papers & Marks",
+    "online": "Online",
+    "hall": "Hall",
+    "marks": "{n} marks",
+    "open": "Open paper",
+    "available": "Open for submissions",
+    "classEmpty": "No papers have been published for this class yet.",
+    "onlineEmpty": "No online submissions have been marked for this paper yet.",
+    "opensAt": "Opens {date}",
+    "closesAt": "Submit by {date}",
+    "locked": "The question paper will be available at the scheduled time.",
+    "closed": "The submission window has closed.",
+    "download": "Download question paper",
+    "physicalDone": "This paper was already marked in the hall.",
+    "submitted": "Answers submitted",
+    "graded": "Answers marked",
+    "submittedPdf": "Download your submission",
+    "answers": "Download marking scheme",
+    "markedPdf": "Download marked paper",
+    "addPages": "Choose answer-sheet photos or a PDF",
+    "up": "Move page up",
+    "down": "Move page down",
+    "removePage": "Remove page",
+    "once": "You can submit only once. Check that all pages are included and in order.",
+    "confirm": "Submit these answers now? You can only submit once. Check that all pages are included and in order.",
+    "submit": "Submit answers",
+    "uploading": "Uploading {n} of {total}…",
+    "extend": "Request {minutes} extra minutes",
+    "alreadyExtended": "You have already requested extra time.",
+    "noExtension": "Extra time is unavailable for this paper.",
+    "enrollmentRequired": "Join this class to submit answers.",
+    "alreadySubmitted": "You have already submitted your answers for this paper.",
+    "addFirst": "Select valid answer-sheet photos or a PDF.",
+    "tooManyPages": "You can attach up to 35 files.",
+    "uploadFailed": "Could not upload file {n}. Try again.",
+    "failed": "Could not complete the request. Try again.",
+    "invalid": "Invalid request.",
+    "signIn": "Sign in to continue.",
+    "unavailable": "This paper is unavailable."
+  },
+  "paperClass": {
+    "schedule": "Online sessions",
+    "open": "Open now",
+    "upcoming": "Scheduled",
+    "closed": "Closed",
+    "details": "View paper details",
+    "noOpenPaper": "There are no papers open or scheduled right now.",
+    "paperList": "All other papers",
+    "viewMarks": "View marks",
+    "monthPapers": "Papers for {month}",
+    "monthEmpty": "There are no papers for this month."
   }
 }

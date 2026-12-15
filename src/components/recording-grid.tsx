@@ -14,6 +14,7 @@ export type RecordingItem = {
   /** Small label under the thumbnail, e.g. "Week 2" or "October 2026 · Week 2". */
   tag: string;
   thumb: string | null; date: string | null; isNew: boolean;
+  sessionKey?: string;
 };
 
 /**
@@ -29,6 +30,13 @@ export function RecordingGrid({ items, filter = true }: { items: RecordingItem[]
     return [...counts.entries()].sort((a, b) => a[0] - b[0]);
   }, [items]);
   const shown = week === null ? items : items.filter((i) => i.week === week);
+  const sessions = new Map<string, RecordingItem[]>();
+  for (const recording of shown) {
+    const key = recording.sessionKey ?? recording.id;
+    const session = sessions.get(key);
+    if (session) session.push(recording);
+    else sessions.set(key, [recording]);
+  }
 
   return (
     <div className="space-y-4">
@@ -45,7 +53,11 @@ export function RecordingGrid({ items, filter = true }: { items: RecordingItem[]
         </ChipGroup>
       )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 sm:gap-5">
-        {shown.map((r) => <RecordingCard key={r.id} r={r} />)}
+        {Array.from(sessions, ([key, recordings]) =>
+          recordings.length === 1
+            ? <RecordingCard key={key} r={recordings[0]} />
+            : <RecordingSession key={key} recordings={recordings} />
+        )}
       </div>
     </div>
   );
@@ -53,6 +65,36 @@ export function RecordingGrid({ items, filter = true }: { items: RecordingItem[]
 
 function Count({ n, active }: { n: number; active: boolean }) {
   return <span className={cn("rounded-full px-1.5 text-[11px] font-bold tabular-nums", active ? "bg-white/25" : "bg-muted text-muted-foreground")}>{n}</span>;
+}
+
+function RecordingSession({ recordings }: { recordings: RecordingItem[] }) {
+  const t = useT("portal.classroom");
+  const { date } = recordings[0];
+
+  return (
+    <article data-testid="recording-session" className="flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-soft dark:border-white/10">
+      <div className="flex flex-wrap items-center gap-2 border-b p-4">
+        <h3 className="flex flex-1 items-center gap-2 font-semibold">
+          <CalendarDays aria-hidden="true" className="h-4 w-4 text-primary" />
+          {date}
+        </h3>
+        <Badge variant="success">{t("tiles.videos", { n: recordings.length })}</Badge>
+      </div>
+      <ul className="divide-y">
+        {recordings.slice().reverse().map((recording) => (
+          <li key={recording.id}>
+            <Link href={recording.href} className="group flex items-start gap-3 p-4 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+              <PlayCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+              <div className="min-w-0">
+                <p className="break-words font-semibold leading-snug group-hover:text-primary">{recording.title}</p>
+                {recording.description && <p className="mt-1 text-xs text-muted-foreground">{recording.description}</p>}
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
 }
 
 function RecordingCard({ r }: { r: RecordingItem }) {

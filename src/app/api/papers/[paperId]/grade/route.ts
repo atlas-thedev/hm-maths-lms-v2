@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getT } from "@/i18n/server";
 import { getSession, isStaffRole } from "@/lib/auth";
 import { asService } from "@/lib/db/pg";
 import { createAdminClient } from "@/lib/db/admin";
@@ -10,10 +11,11 @@ const json = (data: unknown, status = 200) => NextResponse.json(data, { status, 
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ paperId: string }> }) {
   const { paperId } = await params;
-  if (!UUID_RE.test(paperId)) return json({ error: "Invalid paper ID" }, 400);
+  const [t, paperText] = await Promise.all([getT("admin.papers.marking"), getT("portal.weeklyPaper")]);
+  if (!UUID_RE.test(paperId)) return json({ error: paperText("invalid") }, 400);
 
   const { user, profile } = await getSession();
-  if (!user || !profile || !isStaffRole(profile.role)) return json({ error: "Forbidden" }, 403);
+  if (!user || !profile || !isStaffRole(profile.role)) return json({ error: paperText("signIn") }, 403);
 
   try {
     const fd = await req.formData();
@@ -22,7 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pap
     const feedback = String(fd.get("feedback") ?? "").trim().slice(0, 500) || null;
     const markedPdfFile = fd.get("markedPdf") as File | null;
 
-    if (!UUID_RE.test(submissionId)) return json({ error: "Invalid submission" }, 400);
+    if (!UUID_RE.test(submissionId)) return json({ error: paperText("invalid") }, 400);
 
     const ctx = await asService(async (c) => {
       const paper = (await c.query("SELECT id, title, total_marks FROM public.papers WHERE id = $1", [paperId])).rows[0];
@@ -30,10 +32,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pap
       return { paper, sub };
     });
 
-    if (!ctx.paper || !ctx.sub) return json({ error: "Submission not found" }, 404);
+    if (!ctx.paper || !ctx.sub || ctx.sub.status === "in_progress") return json({ error: t("notFound") }, 404);
     const total = Number(ctx.paper.total_marks);
     if (!Number.isFinite(marksRaw) || marksRaw < 0 || marksRaw > total) {
-      return json({ error: `Marks must be between 0 and ${total}.` }, 400);
+      return json({ error: t("marksRange", { total }) }, 400);
     }
     const marks = Math.round(marksRaw * 100) / 100;
 
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pap
       const { error: upErr } = await createAdminClient()
         .storage.from("answer-sheets")
         .upload(targetPath, bytes, { contentType: "application/pdf", upsert: true });
-      if (upErr) return json({ error: `Could not upload marked PDF: ${upErr.message}` }, 500);
+      if (upErr) return json({ error: paperText("failed") }, 500);
       markedPdfPath = targetPath;
     }
 
@@ -81,8 +83,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pap
          VALUES ($1, 'update', $2, $3, $4)`,
         [
           ctx.sub.student_id,
-          `Paper Marked: ${ctx.paper.title}`,
-          `You scored ${marks}/${total}.${markedPdfPath ? " Your marked PDF is ready to download." : ""}`,
+          paperText("graded") + " · " + ctx.paper.title,
+          t("saved", { n: marks, total }) + (markedPdfPath ? " " + paperText("markedPdf") : ""),
           `/dashboard/papers/${paperId}`,
         ]
       ).catch(() => {});
@@ -91,6 +93,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pap
     return json({ ok: true, marks, markedPdfPath });
   } catch (e: any) {
     console.error("[paper-grade]", e);
-    return json({ error: e?.message || "Grading failed" }, 500);
+    return json({ error: t("saveError") }, 500);
   }
 }

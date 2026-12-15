@@ -1016,5 +1016,111 @@ await db.exec(sql41); await db.exec(sql41); // idempotent re-run
   console.log("✓ 0043: public papers library readable without login, drafts private, download counter works, regular admins manage & upload");
 }
 
+// ---- 0044: batch-specific free classes share the same access rule across lessons, live links and files
+{
+  const sql44 = readFileSync(new URL("../db/migrations/0044_free_class_batches.sql", import.meta.url), "utf8");
+  await db.exec(sql44);
+  const [student2028] = await q(
+    `insert into auth.users values (gen_random_uuid(),'free-batch-2028@example.com','{"full_name":"2028 Student","al_year":"2028"}') returning id`,
+  );
+  const [seminar] = await as(OWNER, () => q(
+    `insert into public.classes (title, class_type, is_free, free_batch_years)
+     values ('2027 and 2028 Seminar', 'Free Seminar', true, array[2027, 2028]) returning id`,
+  ));
+  await db.exec(sql44);
+
+  const [lesson] = await as(OWNER, () => q(
+    `insert into public.lessons (class_id, month, title, youtube_url, live_start_time)
+     values ($1, '2026-12', 'Coordinate Geometry', 'https://youtu.be/dQw4w9WgXcQ', now()) returning id`, [seminar.id],
+  ));
+  await as(OWNER, () => q(`insert into public.lesson_live_links (lesson_id, live_url) values ($1, 'https://zoom.us/j/1234')`, [lesson.id]));
+  const tutePath = `${seminar.id}/2026-12/geometry.pdf`;
+  await as(OWNER, () => q(`insert into storage.objects (bucket_id, name) values ('tute-pdfs', $1)`, [tutePath]));
+
+  const visible = (uid, id = seminar.id) => as(uid, () => q(`select id from public.classes where id = $1`, [id]));
+  const contents = (uid) => as(uid, async () => [
+    (await q(`select youtube_url from public.lessons where id = $1`, [lesson.id])).length,
+    (await q(`select live_url from public.lesson_live_links where lesson_id = $1`, [lesson.id])).length,
+    (await q(`select name from storage.objects where bucket_id = 'tute-pdfs' and name = $1`, [tutePath])).length,
+  ]);
+  for (const student of [S1, student2028.id]) {
+    assert.equal((await visible(student)).length, 1);
+    assert.deepEqual(await contents(student), [1, 1, 1]);
+  }
+  assert.equal((await visible(S2)).length, 0);
+  assert.equal((await visible(null)).length, 0);
+  assert.deepEqual(await contents(S2), [0, 0, 0]);
+  assert.equal((await visible(S2, free.id)).length, 1);
+  assert.deepEqual(await contents(ADMIN), [1, 1, 1]);
+  await fails(as(OWNER, () => q(`update public.classes set free_batch_years = array[2099] where id = $1`, [seminar.id])), "invalid free batch year");
+
+  // Changing the selected batches revokes free access, while approved enrollments still open their month.
+  await as(OWNER, () => q(`update public.classes set free_batch_years = array[2028] where id = $1`, [seminar.id]));
+  assert.deepEqual(await contents(S1), [0, 0, 0]);
+  await as(ADMIN, () => q(
+    `insert into public.enrollments (student_id, class_id, month, status) values ($1, $2, '2026-12', 'approved')`, [S1, seminar.id],
+  ));
+  assert.equal((await visible(S1)).length, 1);
+  assert.deepEqual(await contents(S1), [1, 1, 1]);
+  await as(OWNER, () => q(`update public.classes set is_active = false where id = $1`, [seminar.id]));
+  assert.deepEqual(await contents(student2028.id), [0, 0, 0]);
+  console.log("✓ 0044: selected batches see free classes, recordings, live links and tutes, with all-batch and paid access preserved");
+}
+
+// Exercise the shared web/mobile implementation against the isolated database.
+{
+  const { default: ts } = await import("typescript");
+  const { runInNewContext } = await import("node:vm");
+  const source = readFileSync(new URL("../src/lib/enrollment-review.ts", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const api = {};
+  runInNewContext(outputText, {
+    exports: api,
+    require(name) {
+      if (name === "server-only") return {};
+      assert.equal(name, "@/lib/db/pg");
+      return { asRole: ({ sub }, fn) => as(sub, () => db.transaction(tx => fn(tx))) };
+    },
+  });
+  const [theory, paper, combo] = await as(OWNER, () => q(`
+    insert into public.classes (title, class_type, fee) values
+      ('Standalone Theory','Theory',2000), ('Included Paper','Paper Class',1500), ('Theory + Paper','Combo',3000)
+    returning id`));
+  await as(OWNER, () => q("insert into public.combo_items (combo_id,class_id) values ($1,$2),($1,$3)", [combo.id, theory.id, paper.id]));
+  const month = "2027-04";
+  const entry = async (student, cls) => (await q(
+    "select * from public.enrollments where student_id=$1 and class_id=$2 and month=$3", [student, cls.id, month]))[0];
+  const open = async (student, cls) => (await as(student, () => q(
+    "select public.has_class_access($1,$2) as ok", [cls.id, month])))[0].ok;
+  const grant = (studentId, cls, days) => api.grantEnrollment(OWNER, {
+    studentId, classId: cls.id, month, amount: 2000, note: "Paid at class (cash)",
+    accessUntil: new Date(Date.now() + days * 86400000).toISOString(),
+  });
+  await grant(S1, theory, 80);
+  const original = await entry(S1, theory);
+  await grant(S1, combo, 40);
+  assert.deepEqual(await entry(S1, theory), original);
+  assert.equal(await open(S1, paper), true);
+  const parent = await entry(S1, combo);
+  await api.reviewEnrollment(OWNER, parent.id, "rejected", null);
+  assert.equal(await open(S1, paper), false);
+  assert.equal(await open(S1, theory), true);
+  await api.reviewEnrollment(OWNER, parent.id, "approved", null);
+  assert.equal(await open(S1, paper), true);
+  assert.deepEqual(await entry(S1, theory), original);
+  await as(S2, () => q("insert into public.enrollments (student_id,class_id,month,slip_url) values ($1,$2,$3,$4)",
+    [S2, theory.id, month, S2 + "/pending.jpg"]));
+  const pending = await entry(S2, theory);
+  await grant(S2, combo, 40);
+  assert.deepEqual(await entry(S2, theory), pending);
+  assert.equal(await open(S2, theory), true);
+  await api.reviewEnrollment(OWNER, (await entry(S2, combo)).id, "rejected", null);
+  assert.deepEqual(await entry(S2, theory), pending);
+  assert.equal(await open(S2, theory), false);
+  console.log("✓ Combo approval, revocation and reapproval preserve separate payments and pending slips");
+}
+
 console.log("\nALL SQL TESTS PASSED");
 process.exit(0);

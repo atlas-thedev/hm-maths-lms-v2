@@ -1,7 +1,8 @@
+import { myClassBonuses } from "@/lib/access-rules";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CalendarClock, Clock, FileText, Film, IdCard, Laptop, MapPin, PlayCircle, Radio } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getMyEnrollments, liveWindow } from "@/lib/data";
+import { getMyEnrollments, getMyStudyPackRecordings, liveWindow } from "@/lib/data";
 import { ClassBanner } from "@/components/class-banner";
 import { Badge } from "@/components/ui/badge";
 import { MonthSwitcher } from "@/components/month-switcher";
@@ -27,8 +28,16 @@ export default async function MyClassesPage({ searchParams }: { searchParams: Pr
   const { month: picked } = await searchParams;
   const { db, user } = await requireUser();
   const [t, tc, f] = await Promise.all([getT("portal.classes"), getT("common"), getFormat()]);
-  const enrollments = await getMyEnrollments(db, user.id);
-  const paid = enrollments.filter((e) => e.status === "approved" && e.classes);
+  const [enrollments, packRecordings, bonuses] = await Promise.all([getMyEnrollments(db, user.id), getMyStudyPackRecordings(db), myClassBonuses()]);
+  const includedPacks = packRecordings.sort((a, b) => a.title.localeCompare(b.title));
+  const endDate = (expiresAt: string) => f.date(new Date(Date.parse(expiresAt) - 1).toISOString());
+  const endDates = [...new Set(includedPacks.map((pack) => endDate(pack.expires_at)))];
+  // Only the class grid combines benefits with enrollments. Payment history stays independent.
+  const paid = [
+    ...enrollments.filter(e => e.status === "approved" && e.classes &&
+      !bonuses.some(b => b.class_id === e.class_id && b.month === e.month)),
+    ...bonuses.map(b => ({ ...b, id: `bonus-${b.class_id}-${b.month}`, status: "approved" as const })),
+  ];
   const ids = [...new Set(paid.map((e) => e.class_id))];
   // RLS returns lessons only for the months this student paid for.
   const { data } = ids.length
@@ -81,6 +90,28 @@ export default async function MyClassesPage({ searchParams }: { searchParams: Pr
       <PageHeader title={t("title")} description={t("subtitle")} icon={BookOpen}>
         <Link href="/dashboard/profile#id" className={buttonVariants({ variant: "pink", size: "sm" })}><IdCard /> {t("myId")}</Link>
       </PageHeader>
+
+      {includedPacks.length > 0 && (
+        <section className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+          <div>
+            <h2 className="font-display text-lg font-bold">{t("includedPacks.title")}</h2>
+            {endDates.length === 1 && <p className="text-sm text-muted-foreground">{t("includedPacks.until", { date: endDates[0] })}</p>}
+          </div>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {includedPacks.map((pack) => (
+              <li key={`${pack.pack_id}-${pack.class_id}`}>
+                <Link href={`/dashboard/classes/${pack.class_id}?month=${pack.month}`}
+                  className="flex items-center gap-2 rounded-xl border p-3 text-sm font-semibold hover:bg-accent">
+                  <PlayCircle className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1">{pack.title}</span>
+                  {endDates.length > 1 && <span className="text-xs font-normal text-muted-foreground">{endDate(pack.expires_at)}</span>}
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {(pending.length > 0 || rejected.length > 0) && (
         <div className="space-y-2">
@@ -160,7 +191,7 @@ export default async function MyClassesPage({ searchParams }: { searchParams: Pr
                     )}
                     <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3">
                       <span className="min-w-0">
-                        <span className="block font-display text-sm font-bold">{isPackChildEnrollment(e) ? "Study Pack" : isComboChildEnrollment(e) ? tc("classTypes.Combo") : formatLKR(e.amount ?? cls.fee)}</span>
+                        <span className="block font-display text-sm font-bold">{"kind" in e ? tc(e.kind === "combo" ? "classTypes.Combo" : "free") : isPackChildEnrollment(e) ? "Study Pack" : isComboChildEnrollment(e) ? tc("classTypes.Combo") : formatLKR(e.amount ?? cls.fee)}</span>
                         <span className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
                           {online ? <Laptop className="h-3 w-3 shrink-0" /> : <MapPin className="h-3 w-3 shrink-0" />}
                           {/* Same wording as the banner: an "Online" class is open to physical students too. */}

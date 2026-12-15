@@ -60,7 +60,7 @@ export default async function OwnerOverviewPage() {
           <CardHeader icon={AlertTriangle} title={t("dash.attention")} description={t("dash.attentionHint")} />
           <CardContent className="space-y-2">
             {d.pending > 0 && <Row icon={Receipt} tone="warning" title={t("dash.att.pending", { n: d.pending })} sub={pendingDays ? t("dash.att.oldest", { n: pendingDays }) : undefined} href="/admin/payments?status=pending" action={t("dash.att.review")} />}
-            {d.pendingOrders > 0 && <Row icon={Package} tone="warning" title={t("dash.att.orders", { n: d.pendingOrders })} href="/admin/store" action={t("dash.att.review")} />}
+            {d.pendingOrders > 0 && <Row icon={Package} tone="warning" title={t("dash.att.orders", { n: d.pendingOrders })} href="/admin/classes?tab=orders" action={t("dash.att.review")} />}
             {d.noLink.map((l) => (
               <Row key={l.id} icon={Link2} tone="danger" title={t("dash.att.noLink", { title: l.title })} sub={`${l.class_title} · ${f.dateTime(l.live_start_time)}`}
                 href={`/admin/classes/${l.class_id}?tab=content&edit=${l.id}`} action={t("dash.att.fix")} />

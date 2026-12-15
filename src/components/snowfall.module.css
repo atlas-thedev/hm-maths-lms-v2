@@ -1,0 +1,74 @@
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  color: #e2f5ff;
+  mask-image: linear-gradient(to right, black, #0008 33%, #0008 67%, black);
+}
+
+/* An icy outline keeps the flakes visible over light dashboard cards. */
+.sky.dashboard {
+  color: #fff;
+  mask-image: linear-gradient(to right, black, #000a 38%, #000a 62%, black);
+}
+
+.dashboard span:empty {
+  box-shadow: 0 0 3px #389bd8, inset 0 0 1.5px #429bce;
+}
+
+.dashboard svg {
+  color: #65b6e3;
+  filter: drop-shadow(0 0 1px #fff);
+}
+
+:global(.dark) .dashboard svg {
+  color: #e2f5ff;
+  filter: drop-shadow(0 0 2px #4ba9e8);
+}
+
+.sky.hero {
+  position: absolute;
+  z-index: 1;
+  container-type: size;
+  color: #fff;
+  mask-image: linear-gradient(to right, black 5%, #0007 24%, black 47%, #0009 73%, black 92%);
+}
+
+.hero span {
+  --fall-height: 100cqh;
+}
+
+.sky span {
+  position: absolute;
+  top: -24px;
+  animation: fall linear infinite;
+}
+
+.sky span:empty {
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 3px #439bd399, inset 0 0 1px #77bdec;
+}
+
+.sky svg {
+  filter: drop-shadow(0 1px 1px #3679acaa);
+}
+
+@keyframes fall {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  33% { transform: translate3d(var(--drift), calc(var(--fall-height, 100vh) * 0.34), 0) rotate(60deg); }
+  67% { transform: translate3d(0, calc(var(--fall-height, 100vh) * 0.69), 0) rotate(120deg); }
+  to { transform: translate3d(var(--drift), calc(var(--fall-height, 100vh) + 48px), 0) rotate(180deg); }
+}
+
+@media (max-width: 640px) {
+  .sky span:nth-child(n + 25) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .sky { display: none; }
+  .sky span { animation: none; }
+}

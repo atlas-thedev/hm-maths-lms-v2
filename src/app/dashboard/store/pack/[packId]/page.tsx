@@ -1,32 +1,48 @@
-import Image from "next/image";
+import { getMyRecordingPacks, accessibleRecordingPack, recordingCounts, withRecordingCount } from "@/lib/recording-packs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BookOpen, CalendarDays, CheckCircle2, Clock, Film, Layers } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { VideoPlayer } from "@/components/video-player";
 import { BankDetails } from "@/components/bank-details";
+import { StudyPackBanner } from "@/components/banner/study-pack-poster";
 import { Badge, Card, CardContent, CardHeader, CardTitle, buttonVariants } from "@/components/ui";
 import type { PackOrder, StudyPack, StudyPackClassItem } from "@/lib/types";
+import { usesStudyPackTemplate } from "@/lib/banner";
+import { getMyStudyPackRecordings } from "@/lib/data";
 import { formatLKR, packMonths } from "@/lib/utils";
 import { getFormat, getT } from "@/i18n/server";
 import { PackOrderForm, WithdrawPackButton } from "./pack-order-form";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function StudyPackDetailPage({ params }: { params: Promise<{ packId: string }> }) {
+export default async function StudyPackDetailPage({ params, searchParams }: { params: Promise<{ packId: string }>; searchParams: Promise<{ video?: string }> }) {
   const { packId } = await params;
   if (!UUID_RE.test(packId)) notFound();
 
-  const { db, user } = await requireUser();
+  const { db, user, profile } = await requireUser();
+  const { video } = await searchParams;
   const [t, tc, f] = await Promise.all([getT("portal.store.packs"), getT("common"), getFormat()]);
 
-  const [{ data: packRow }, { data: itemRows }, { data: myOrders }] = await Promise.all([
-    db.from("study_packs").select("*").eq("id", packId).eq("is_active", true).maybeSingle(),
+  const [{ data: packRow }, { data: itemRows }, { data: myOrders }, packRecordings, recordingPacks] = await Promise.all([
+    db.from("study_packs").select("*").eq("id", packId).maybeSingle(),
     db.from("study_pack_items").select("classes(id, title, class_type, target_year, fee, town)").eq("pack_id", packId),
     db.from("pack_orders").select("*").eq("student_id", user.id).eq("pack_id", packId).order("created_at", { ascending: false }).limit(5),
+    getMyStudyPackRecordings(db),
+    getMyRecordingPacks(),
   ]);
 
-  if (!packRow) notFound();
-  const pack = packRow as StudyPack;
+  const counts = await recordingCounts();
+  const accessible = counts.has(packId) ? await accessibleRecordingPack(packId) : null;
+  const row = packRow ?? accessible?.pack;
+  if (!row) notFound();
+  const pack = withRecordingCount(row as StudyPack, counts);
+  const recordingAccess = recordingPacks.find((access) => access.pack_id === packId);
+  const canWatch = Boolean(accessible);
+  if (!pack.is_active && !canWatch) notFound();
+  const videos = accessible?.config.videos.map(({ id, title }) => ({ id, title })) ?? [];
+  const playing = videos.find((entry) => entry.id === video) ?? videos[0];
+  const hasPoster = usesStudyPackTemplate(pack);
   const items = ((itemRows ?? []) as unknown as { classes: StudyPackClassItem | null }[])
     .map((r) => r.classes)
     .filter((c): c is StudyPackClassItem => Boolean(c))
@@ -38,8 +54,15 @@ export default async function StudyPackDetailPage({ params }: { params: Promise<
   const savings = regularTotal > price ? regularTotal - price : 0;
 
   const orders = (myOrders ?? []) as PackOrder[];
-  const approvedOrder = orders.find((o) => o.status === "approved") ?? null;
+  const approvedOrder = pack.is_recording_pack ? null : orders.find((o) => o.status === "approved") ?? null;
   const pendingOrder = orders.find((o) => o.status === "pending") ?? null;
+  const included = packRecordings.find((r) => r.pack_id === packId);
+  const hasAccess = Boolean(canWatch || approvedOrder || included);
+  const accessMessage = canWatch
+    ? recordingAccess ? t("recordingAccessUntil", { date: f.dateTime(recordingAccess.expires_at) }) : t("watchRecordings")
+    : included && !approvedOrder
+    ? t("includedUntil", { date: f.date(new Date(Date.parse(included.expires_at) - 1).toISOString()) })
+    : t("approvedBanner");
   const saleEnded = Boolean(pack.sale_ends_at && new Date(pack.sale_ends_at).getTime() <= Date.now());
 
   return (
@@ -56,17 +79,10 @@ export default async function StudyPackDetailPage({ params }: { params: Promise<
           {/* Hero card */}
           <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-soft dark:border-white/10">
             <div className="relative aspect-[16/7] bg-gradient-brand">
-              {pack.banner_url ? (
-                <Image src={pack.banner_url} alt={pack.title} fill sizes="800px" className="object-cover" />
-              ) : (
-                <>
-                  <div className="bg-hex absolute inset-0 opacity-40" />
-                  <Layers className="absolute right-6 top-1/2 h-24 w-24 -translate-y-1/2 text-white/15" />
-                </>
-              )}
-              <div className="absolute left-4 top-4 flex flex-wrap gap-1.5">
-                {pack.target_year && <Badge className="bg-black/60 text-white backdrop-blur">{pack.target_year} A/L</Badge>}
-                <Badge className="bg-black/60 text-white backdrop-blur">{t("monthsCount", { n: pack.months })}</Badge>
+              <StudyPackBanner pack={pack} sizes="(max-width: 1024px) 100vw, 800px" />
+              <div className={`absolute top-4 z-10 flex flex-wrap gap-1.5 ${hasPoster ? "right-4" : "left-4"}`}>
+                {!hasPoster && pack.target_year && <Badge className="bg-black/60 text-white backdrop-blur">{pack.target_year} A/L</Badge>}
+                {!hasPoster && <Badge className="bg-black/60 text-white backdrop-blur">{pack.is_recording_pack ? t("videoCount", { n: pack.video_count }) : t("monthsCount", { n: pack.months })}</Badge>}
                 {savings > 0 && <Badge variant="success">{t("save", { amount: formatLKR(savings) })}</Badge>}
               </div>
             </div>
@@ -88,8 +104,28 @@ export default async function StudyPackDetailPage({ params }: { params: Promise<
             </div>
           </div>
 
-          {/* What's included */}
-          <Card>
+          {pack.is_recording_pack ? (
+            <Card id="videos" className="scroll-mt-24">
+              <CardHeader icon={Film} title={t("videoCount", { n: pack.video_count })} description={t("recordingDuration")} />
+              {playing && (
+                <CardContent className="space-y-4">
+                  <VideoPlayer key={playing.id} packVideo={{ id: playing.id, packId }} title={playing.title}
+                    protect={profile.role === "student"} watermark={{ userId: profile.id, mobile: profile.mobile, studentId: profile.student_id }} />
+                  <ul className="divide-y rounded-xl border">
+                    {videos.map((entry) => (
+                      <li key={entry.id}>
+                        <Link href={"/dashboard/store/pack/" + packId + "?video=" + entry.id + "#videos"}
+                          aria-current={entry.id === playing.id ? "page" : undefined}
+                          className="block rounded-lg px-3 py-2 text-sm aria-[current=page]:bg-accent aria-[current=page]:font-semibold hover:bg-accent">
+                          {entry.title}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              )}
+            </Card>
+          ) : <Card>
             <CardHeader icon={Layers} title={t("whatsIncluded")} />
             <CardContent className="space-y-4">
               <div>
@@ -129,31 +165,24 @@ export default async function StudyPackDetailPage({ params }: { params: Promise<
                 </div>
               )}
             </CardContent>
-          </Card>
+          </Card>}
 
-          {/* Bank details */}
-          {!approvedOrder && !saleEnded && (
-            <Card>
-              <CardContent className="pt-5 sm:pt-5">
-                <BankDetails amount={t("buyAmount", { price: formatLKR(price) })} />
-              </CardContent>
-            </Card>
-          )}
         </div>
 
         {/* Right sticky action card */}
         <Card className="lg:sticky lg:top-20 lg:self-start">
-          <CardHeader><CardTitle className="text-base">{t("buyTitle")}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{t(hasAccess ? "accessTitle" : "buyTitle")}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            {approvedOrder ? (
+            {hasAccess ? (
               <div className="space-y-4">
                 <div className="flex items-start gap-2.5 rounded-xl bg-success-soft p-3.5 text-sm text-success-soft-foreground">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-                  <p className="font-medium">{t("approvedBanner")}</p>
+                  <p className="font-medium">{accessMessage}</p>
                 </div>
-                <Link href="/dashboard/classes" className={buttonVariants({ size: "lg", className: "w-full" })}>
-                  {t("goClasses")}
+                <Link href={pack.is_recording_pack ? "#videos" : "/dashboard/classes"} className={buttonVariants({ size: "lg", className: "w-full" })}>
+                  {t(pack.is_recording_pack ? "watchRecordings" : "goClasses")}
                 </Link>
+                {pendingOrder && <WithdrawPackButton orderId={pendingOrder.id} />}
               </div>
             ) : pendingOrder ? (
               <div className="space-y-4">
@@ -166,7 +195,7 @@ export default async function StudyPackDetailPage({ params }: { params: Promise<
             ) : saleEnded ? (
               <p className="rounded-xl bg-muted/60 p-4 text-center text-sm text-muted-foreground">{t("saleEnded")}</p>
             ) : (
-              <PackOrderForm packId={pack.id} userId={user.id} />
+              <PackOrderForm packId={pack.id} userId={user.id} bankDetails={<BankDetails amount={formatLKR(price)} />} />
             )}
           </CardContent>
         </Card>

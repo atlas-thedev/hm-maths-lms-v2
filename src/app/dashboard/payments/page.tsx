@@ -1,3 +1,4 @@
+import { recordingCounts } from "@/lib/recording-packs";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock, ShoppingBag, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -26,6 +27,7 @@ export default async function PaymentsPage() {
     db.from("pack_orders").select("id, pack_id, amount, status, bank_ref, created_at, slip_url, admin_note, study_packs(title, start_month, months)").eq("student_id", user.id).order("created_at", { ascending: false }),
   ]);
   const orders = (orderData ?? []) as OrderRow[];
+  const counts = await recordingCounts();
   const packOrders = (packOrderData ?? []) as unknown as PackOrderRow[];
 
   type Raw = Omit<PaymentRow, "amount" | "date" | "group"> & { value: number | null; iso: string };
@@ -37,7 +39,7 @@ export default async function PaymentsPage() {
     })),
     ...packOrders.map((p) => {
       const sp = p.study_packs;
-      const range = sp ? (sp.months > 1 ? `${f.month(sp.start_month)} – ${f.month(shiftMonth(sp.start_month, sp.months - 1))}` : f.month(sp.start_month)) : t("studyPack");
+      const range = counts.has(p.pack_id) ? t("studyPack") : sp ? (sp.months > 1 ? `${f.month(sp.start_month)} – ${f.month(shiftMonth(sp.start_month, sp.months - 1))}` : f.month(sp.start_month)) : t("studyPack");
       return {
         key: `p-${p.id}`, kind: "pack" as const, item: sp?.title ?? t("studyPack"), detail: range,
         value: p.amount, status: p.status, ref: p.bank_ref, shortId: p.id.slice(0, 8), iso: p.created_at,

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CalendarClock, CalendarDays, CheckCircle2, Circle, Clock, Eye, FileText, Film, LayoutDashboard,
@@ -18,9 +19,11 @@ import { formatDuration, livePlatform } from "@/lib/schedule";
 import { CancelSessionButton, ClassForm, DeleteButton, GenerateSessionsForm, LessonForm } from "../../forms";
 import { deleteClassAction } from "../../actions";
 import { LessonList } from "./lesson-list";
+import { ScheduledPaperForm } from "./scheduled-paper-form";
+import { colomboToday } from "@/lib/papers";
 import { getFormat, getScheduleLabel, getT } from "@/i18n/server";
 
-const TABS = ["overview", "sessions", "content", "students", "settings"] as const;
+const TABS = ["overview", "sessions", "content", "papers", "students", "settings"] as const;
 type Tab = (typeof TABS)[number];
 const DAY = 86_400_000;
 
@@ -53,14 +56,15 @@ export default async function AdminClassPage({ params, searchParams }: {
     db.from("combo_items").select("class_id").eq("combo_id", classId),
     db.from("enrollments").select("id, student_id, month, status, access_until, created_at, profiles:profiles!enrollments_student_id_fkey(full_name, student_id, mobile)")
       .eq("class_id", classId).in("status", ["approved", "pending"]).order("month", { ascending: false }).limit(2000),
-    db.from("papers").select("id, title, paper_date, total_marks, online_enabled, is_published").eq("class_id", classId).order("paper_date", { ascending: false }).limit(12),
+    db.from("papers").select("id, title, paper_date, total_marks, is_published").eq("class_id", classId).order("paper_date", { ascending: false }).order("created_at", { ascending: false }),
     db.from("recording_unlocks").select("*").or(`class_id.is.null,class_id.eq.${classId}`).order("created_at", { ascending: false }),
   ]);
   if (!cls) notFound();
   const c = cls as ClassRow;
   const classUnlocks = (unlockRows ?? []) as RecordingUnlock[];
-  const classPapers = (classPapersData ?? []) as { id: string; title: string; paper_date: string; total_marks: number; online_enabled: boolean; is_published: boolean }[];
+  const classPapers = (classPapersData ?? []) as { id: string; title: string; paper_date: string; total_marks: number; is_published: boolean }[];
   const isCombo = c.class_type === "Combo";
+  const isPaperClass = c.class_type === "Paper Class";
   const availableClasses = (classesData ?? []) as { id: string; title: string; class_type: string; target_year: number | null }[];
   const initialComboItemIds = (comboItemRows ?? []).map((r) => r.class_id as string);
   const lessons = (lessonData ?? []) as Lesson[];
@@ -71,6 +75,10 @@ export default async function AdminClassPage({ params, searchParams }: {
   const ready = c.schedule_days.length > 0 && !!c.start_time;
   const now = Date.now();
   const thisMonth = currentMonth();
+  const paperMonths = [...new Set([thisMonth, ...classPapers.map((paper) => paper.paper_date.slice(0, 7))])];
+  const paperMonth = sp.month && paperMonths.includes(sp.month) ? sp.month : thisMonth;
+  const papersInMonth = classPapers.filter((paper) => paper.paper_date.startsWith(paperMonth + "-"));
+
 
   // ── Sessions & content
   const upcoming = lessons.map((l) => ({ l, w: liveWindow(l, c.duration_minutes, now) })).filter((x) => x.w && !x.w.ended)
@@ -120,10 +128,18 @@ export default async function AdminClassPage({ params, searchParams }: {
     { key: "overview", href: tabHref("overview"), label: t("tabs.overview"), iconNode: <LayoutDashboard className={ic} />, badge: todo, alert: todo > 0 },
     ...(!isCombo ? [{ key: "sessions" as Tab, href: tabHref("sessions"), label: t("tabs.sessions"), iconNode: <CalendarClock className={ic} />, badge: live.length }] : []),
     { key: "content", href: tabHref("content"), label: t("tabs.content"), iconNode: <PlayCircle className={ic} />, badge: lessons.length },
+    ...(isPaperClass ? [{ key: "papers" as Tab, href: tabHref("papers"), label: t("weeklyPapers.title"), iconNode: <FileText className={ic} />, badge: classPapers.length }] : []),
     { key: "students", href: tabHref("students"), label: t("tabs.students"), iconNode: <Users className={ic} />, badge: accessStudents },
     { key: "settings", href: tabHref("settings"), label: t("tabs.settings"), iconNode: <Settings2 className={ic} /> },
   ];
   const tab: Tab = tabs.some((x) => x.key === sp.tab) ? (sp.tab as Tab) : "overview";
+  const paperFormId = tab === "papers" ? randomUUID() : null;
+  const paperDates = paperFormId && ready ? Array.from({ length: 42 }, (_, day) => {
+    const date = new Date(colomboToday(new Date(now)) + "T00:00:00Z");
+    date.setUTCDate(date.getUTCDate() + day);
+    return { value: date.toISOString().slice(0, 10), day: date.getUTCDay() };
+  }).filter((entry) => c.schedule_days.includes(entry.day)).map(({ value }) => ({ value, label: f.date(value) })) : [];
+  const defaultPaperDate = paperDates.find(({ value }) => !classPapers.some((paper) => paper.paper_date === value))?.value;
   const editHref = (l: Lesson) => tabHref("content", `&month=${l.month}&edit=${l.id}`);
 
   // ── Pieces shared by tabs
@@ -171,13 +187,14 @@ export default async function AdminClassPage({ params, searchParams }: {
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge>{tc(`classTypes.${c.class_type}`)}</Badge>
             {c.target_year && <Badge variant="secondary">{tc("alBatch", { year: c.target_year })}</Badge>}
-            {c.is_free && <Badge variant="success">{tc("free")}</Badge>}
+            {c.is_free && <Badge variant="success">{c.free_batch_years.length ? t("freeForBatches", { years: c.free_batch_years.join(", ") }) : tc("free")}</Badge>}
             {c.is_active ? <Badge variant="success">{t("active")}</Badge> : <Badge variant="destructive">{t("hidden")}</Badge>}
           </div>
           <h1 className="font-display text-xl font-bold leading-snug sm:text-2xl">{c.title}</h1>
           {!isCombo && (
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <CalendarDays className="h-4 w-4 shrink-0" />{timetable ?? t("noTimetable")}
+              <CalendarDays className="h-4 w-4 shrink-0" />
+              {timetable ? (isPaperClass ? tc("schedule.onlinePapers", { timetable }) : timetable) : t("noTimetable")}
               {defaultLink && <Badge variant="default" className="ml-1"><Link2 />{tc(`schedule.platforms.${livePlatform(defaultLink) ?? "other"}`)}</Badge>}
             </p>
           )}
@@ -200,32 +217,10 @@ export default async function AdminClassPage({ params, searchParams }: {
               <StatCard label={t("stats.pending")} value={pending} icon={Receipt} tone={pending ? "warning" : "neutral"} hint={t("stats.pendingHint")} />
             </div>
 
-            {(c.class_type === "Paper Class" || classPapers.length > 0) && (
+            {isPaperClass && (
               <Card>
-                <CardHeader className="flex-row items-center justify-between space-y-0">
-                  <div>
-                    <CardTitle className="flex items-center gap-2 text-base"><FileText className="h-4 w-4 text-primary" /> Paper Class Papers ({classPapers.length})</CardTitle>
-                    <CardDescription>Timed online &amp; physical papers linked to this Paper Class.</CardDescription>
-                  </div>
-                  <Link href="/admin/papers" className={buttonVariants({ size: "sm" })}>Manage / Add Papers</Link>
-                </CardHeader>
-                <CardContent>
-                  {classPapers.length ? (
-                    <ul className="divide-y rounded-xl border border-border/80 dark:border-white/10">
-                      {classPapers.map((p) => (
-                        <li key={p.id} className="flex items-center justify-between gap-3 p-3">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold">{p.title}</p>
-                            <p className="text-xs text-muted-foreground">{f.date(p.paper_date)} · {Number(p.total_marks)} marks {p.online_enabled ? "· Online Enabled" : ""}</p>
-                          </div>
-                          <Link href={`/admin/papers/${p.id}`} className={buttonVariants({ size: "sm", variant: "outline" })}>Open &amp; Mark</Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">No papers linked to this Paper Class yet. Click &ldquo;Manage / Add Papers&rdquo; and select this class.</p>
-                  )}
-                </CardContent>
+                <CardHeader icon={FileText} title={t("weeklyPapers.title")} description={t("weeklyPapers.description")}
+                  action={<Link href={tabHref("papers")} className={buttonVariants({ size: "sm" })}>{t("weeklyPapers.manage")}</Link>} />
               </Card>
             )}
 
@@ -308,6 +303,56 @@ export default async function AdminClassPage({ params, searchParams }: {
               ? <ul className="space-y-2">{upcoming.map(sessionRow)}</ul>
               : <p className={cn(cardVariants({ variant: "outline" }), "border-dashed p-6 text-center text-sm text-muted-foreground")}>{t("noUpcoming")}</p>}
           </section>
+        </div>
+      )}
+
+      {tab === "papers" && (
+        <div className="space-y-5">
+          {paperFormId && paperDates.length > 0 && (
+            <Card>
+              <CardHeader icon={FileText} title={t("weeklyPapers.upload")}
+                description={t("weeklyPapers.autoTime")}
+                action={<Link href={tabHref("settings") + "#timetable"} className={buttonVariants({ variant: "ghost", size: "sm" })}>{t("editTimetable")}</Link>} />
+              <CardContent>
+                <ScheduledPaperForm
+                  key={paperFormId} classId={classId} id={paperFormId} dates={paperDates}
+                  defaultDate={defaultPaperDate}
+                />
+              </CardContent>
+            </Card>
+          )}
+          {!ready && (
+            <Card>
+              <CardHeader icon={CalendarDays} title={t("weeklyPapers.schedule")}
+                description={t("noTimetable")}
+                action={<Link href={tabHref("settings") + "#timetable"} className={buttonVariants({ size: "sm" })}>{t("editTimetable")}</Link>} />
+            </Card>
+          )}
+          <Card>
+            <CardHeader icon={FileText} title={t("weeklyPapers.monthPapers", { month: f.month(paperMonth) })} description={t("weeklyPapers.markHint")} />
+            <CardContent className="space-y-3">
+              {paperMonths.length > 1 && (
+                <MonthSwitcher months={paperMonths} current={paperMonth} labels={Object.fromEntries(paperMonths.map((month) => [month, f.month(month)]))}
+                  hrefBase={tabHref("papers")} />
+              )}
+              {papersInMonth.length ? (
+                <ul className="divide-y rounded-xl border border-border/80">
+                  {papersInMonth.map((paper) => (
+                    <li key={paper.id} className="flex items-center justify-between gap-3 p-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-sm font-semibold">{paper.title}</p>
+                          {!paper.is_published && <Badge variant="warning">{t("weeklyPapers.draft")}</Badge>}
+                        </div>
+                        <p className="text-xs text-muted-foreground">{f.date(paper.paper_date)} · {t("weeklyPapers.marks", { n: Number(paper.total_marks) })}</p>
+                      </div>
+                      <Link href={"/admin/papers/" + paper.id} className={buttonVariants({ size: "sm" })}>{t("weeklyPapers.mark")}</Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm text-muted-foreground">{t("weeklyPapers.monthEmpty")}</p>}
+            </CardContent>
+          </Card>
         </div>
       )}
 

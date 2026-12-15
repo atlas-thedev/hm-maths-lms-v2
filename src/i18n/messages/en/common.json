@@ -224,6 +224,7 @@
     "copied": "Copied!"
   },
   "schedule": {
+    "onlinePapers": "Online papers · {timetable}",
     "days": [
       "Sun",
       "Mon",
@@ -270,5 +271,9 @@
     "back": "Expected back: {when}",
     "staff": "Staff sign in"
   },
-  "pageLoading": "Loading…"
+  "pageLoading": "Loading…",
+  "snow": {
+    "pause": "Pause snowfall",
+    "resume": "Resume snowfall"
+  }
 }

@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { Award, BadgeCheck, BarChart3, ChevronRight, Download, FileCheck2, FileText, Globe, MapPin, Percent, Star, Trophy } from "lucide-react";
+import { Award, BadgeCheck, BarChart3, ChevronRight, Download, FileCheck2, FileText, Globe, Percent, Star, Trophy } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { Badge, Card, CardContent, CardHeader, EmptyNote, EmptyState, IconTile, PageHeader, ProgressBar, StatCard, buttonVariants, toneSoft } from "@/components/ui";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion";
 import { DateTile } from "@/components/date-tile";
 import { ResultsChart } from "@/components/portal/charts";
-import { Achievements, RankTile, ScoreRing, StreakPanel } from "@/components/portal/progress-widgets";
+import { Achievements, ScoreRing, StreakPanel } from "@/components/portal/progress-widgets";
 import { achievements, grade, normalizeStreaks, pct, premiumProgress } from "@/lib/papers";
-import { getMyPaperRanks, getMyPapers, getPaperStats, getPremiumStatus } from "@/lib/paper-data";
+import { getMyPapers, getPaperStats, getPremiumStatus } from "@/lib/paper-data";
 import { PremiumMark } from "@/components/premium-badge";
 import { Sticker } from "@/components/sticker";
 import { getFormat, getT } from "@/i18n/server";
@@ -21,26 +21,25 @@ const file = (p: string | null) => (p ? `/api/files/papers?path=${encodeURICompo
 
 export default async function MyPapersPage() {
   const { db, user, profile } = await requireUser();
-  const [t, tc, f] = await Promise.all([getT("portal.papers"), getT("common"), getFormat()]);
-  const [stats, papers, premium, ranks] = await Promise.all([
-    getPaperStats(db), getMyPapers(db, user.id, profile.al_year ?? null), getPremiumStatus(db), getMyPaperRanks(db),
+  const [t, tc, f, paperText] = await Promise.all([getT("portal.papers"), getT("common"), getFormat(), getT("portal.weeklyPaper")]);
+  const [stats, papers, premium] = await Promise.all([
+    getPaperStats(db), getMyPapers(db, user.id, profile.al_year ?? null), getPremiumStatus(db),
   ]);
   const pp = premiumProgress(premium);
   const last = stats?.last ?? null;
   const lastMarkedPdf = last ? papers.find((p) => p.id === last.paper_id)?.mine?.marked_pdf_path ?? null : null;
   const sat = papers.filter((p) => p.mine).slice(0, 10).reverse();
   const chart = sat.map((p, i) => ({ label: t("paperN", { n: i + 1 }), title: p.title, value: Math.round(pct(p.mine!.marks, p.total_marks)) }));
-  const town = profile.town ? tc(`towns.${profile.town}`) : null;
 
   return (
     <div className="space-y-6">
       <PageHeader title={t("title")} description={t("subtitle")} icon={FileText} eyebrow={t("eyebrow")}>
-        <Link href="/dashboard/leaderboard" className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/25 transition hover:-translate-y-px"><Trophy className="h-4 w-4" /> {t("openLeaderboard")}</Link>
+        <Link href="/dashboard/leaderboard" className={buttonVariants({ variant: "outline" })}><Trophy /> {t("openLeaderboard")}</Link>
       </PageHeader>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.1fr_1fr]">
         <Reveal delay={0.05}>
-          <Card className="h-full overflow-hidden">
+          <Card className="overflow-hidden">
             {last ? (
               <>
                 <div className="relative bg-gradient-brand p-5 text-white">
@@ -53,12 +52,13 @@ export default async function MyPapersPage() {
                   <div className="flex flex-col items-center gap-5 sm:flex-row">
                     <ScoreRing value={last.pct} label={t("marksOf", { marks: last.marks, total: last.total_marks })} />
                     <div className="grid w-full flex-1 grid-cols-1 gap-3">
-                      <RankTile label={t("islandRank")} rank={last.rank_island} of={last.entrants_island} href={`/dashboard/papers/${last.paper_id}`} />
-                      <RankTile icon="pin" tone="info" label={t("townRank", { town: town ?? "" })} rank={last.rank_town} of={last.entrants_town} href={`/dashboard/papers/${last.paper_id}?scope=${profile.town}`} />
                       <div className="flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-2.5 text-sm">
                         <span className="text-muted-foreground">{t("grade")}</span>
                         <span className="font-display text-lg font-bold text-primary">{grade(last.pct)}</span>
                       </div>
+                      <Link href={`/dashboard/papers/${last.paper_id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                        {t("viewResult")}
+                      </Link>
                       {lastMarkedPdf && (
                         <a
                           href={`/api/files/answer-sheets?path=${encodeURIComponent(lastMarkedPdf)}&download=1`}
@@ -66,7 +66,7 @@ export default async function MyPapersPage() {
                           rel="noreferrer"
                           className={buttonVariants({ size: "sm", className: "w-full justify-center" })}
                         >
-                          <FileCheck2 className="h-4 w-4" /> Download Marked Paper PDF
+                          <FileCheck2 className="h-4 w-4" /> {paperText("markedPdf")}
                         </a>
                       )}
                     </div>
@@ -124,7 +124,7 @@ export default async function MyPapersPage() {
         </Reveal>
       )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader icon={BarChart3} title={t("progress")} description={t("progressHint")} />
           <CardContent><ResultsChart data={chart} emptyLabel={t("noProgress")} emptyHint={t("noLatestText")} /></CardContent>
@@ -142,7 +142,6 @@ export default async function MyPapersPage() {
             {papers.map((p) => {
               const mine = p.mine;
               const v = mine ? pct(mine.marks, p.total_marks) : null;
-              const rk = mine ? ranks.get(p.id) : undefined;
               const unlockIso = p.online_opens_at ?? p.physical_ends_at ?? null;
               const lockedDownload = Boolean(p.online_enabled && unlockIso && Date.now() < new Date(unlockIso).getTime() && profile.role === "student");
               const canSeeMarksheet = Boolean(
@@ -160,15 +159,9 @@ export default async function MyPapersPage() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className="truncate font-semibold group-hover:text-primary">{p.title}</p>
                         <Badge>{tc(`paperTypes.${p.paper_type}`)}</Badge>
-                        {p.online_enabled && <Badge variant="info">Online</Badge>}
+                        {p.online_enabled && <Badge variant="info">{paperText("online")}</Badge>}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">{t("outOf", { total: p.total_marks })}{mine?.remark ? ` · ${mine.remark}` : ""}</p>
-                      {rk && (
-                        <p className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-semibold" data-testid="paper-ranks">
-                          <Badge variant="warning"><Trophy />{t("rankIslandShort", { rank: rk.rank_island, n: rk.entrants_island })}</Badge>
-                          {town && <Badge variant="info"><MapPin />{t("rankTownShort", { rank: rk.rank_town, n: rk.entrants_town, town })}</Badge>}
-                        </p>
-                      )}
                     </Link>
                     <div className="flex flex-wrap items-center gap-2">
                       {mine?.marked_pdf_path && (
@@ -178,12 +171,12 @@ export default async function MyPapersPage() {
                           rel="noreferrer"
                           className={buttonVariants({ size: "sm" })}
                         >
-                          <FileCheck2 className="h-3.5 w-3.5" /> Marked PDF
+                          <FileCheck2 className="h-3.5 w-3.5" /> {paperText("markedPdf")}
                         </a>
                       )}
                       {!mine && p.online_enabled && !lockedDownload && (
                         <Link href={`/dashboard/papers/${p.id}`} className={buttonVariants({ size: "sm" })}>
-                          <Globe className="h-3.5 w-3.5" /> {p.submissionStatus === "submitted" ? "Submitted" : "Sit Online"}
+                          <Globe className="h-3.5 w-3.5" /> {paperText(p.submissionStatus === "submitted" ? "submitted" : "open")}
                         </Link>
                       )}
                       {!lockedDownload && file(p.paper_path) && <a href={file(p.paper_path)!} target="_blank" rel="noreferrer" title={t("paperFile")} className={buttonVariants({ variant: "outline", size: "icon-sm" })}><Download /></a>}

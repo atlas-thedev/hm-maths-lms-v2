@@ -1,3 +1,4 @@
+import { myClassBonuses } from "@/lib/access-rules";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowRight, CalendarClock, CheckCircle2, Clock3, GraduationCap, Info, MapPin, Truck, Video, XCircle } from "lucide-react";
@@ -21,6 +22,9 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
   const { data } = await db.from("classes").select("*").eq("id", classId).maybeSingle();
   if (!data) notFound();
   const cls = data as ClassRow;
+  const isPaperClass = cls.class_type === "Paper Class";
+  const timetable = isPaperClass ? sched({ ...cls, schedule: null }) : sched(cls);
+  if (!cls.is_active) redirect("/dashboard/store?tab=packs");
   if (cls.is_free) redirect(`/dashboard/classes/${classId}`);
 
   const { data: mineRaw } = await db.from("enrollments").select("id, month, status, admin_note, access_until, created_at").eq("student_id", user.id).eq("class_id", classId);
@@ -36,6 +40,8 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
   const { data: lessonMonths } = await db.from("lessons").select("month").in("class_id", targetClassIds);
   // Offer next month, the current month, the previous 6 months, plus any older months with archived recordings.
   const status = new Map(mine.map((e) => [e.month as string, e.status]));
+  const bonuses = (await myClassBonuses()).filter(b => b.class_id === classId);
+  for (const bonus of bonuses) status.set(bonus.month, "approved");
   const cur = currentMonth();
   const baseValues = [shiftMonth(cur, 1), cur, ...Array.from({ length: 8 }, (_, i) => shiftMonth(cur, -(i + 1)))];
   const values = [...new Set([...baseValues, ...(lessonMonths ?? []).map((r) => r.month as string)])].sort().reverse();
@@ -50,7 +56,10 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
   const sorted = [...mine].sort((a, b) => (a.month < b.month ? 1 : -1));
   const pending = sorted.find((e) => e.status === "pending");
   // "Owned" = access still open (approval + 40 days); months approved before that rule count from this month on.
-  const owned = sorted.find((e) => e.status === "approved" && (e.access_until || e.month >= cur));
+  const active = [...bonuses, ...sorted.filter(e => e.status === "approved" && (e.access_until || e.month >= cur))]
+    .sort((a, b) => b.month.localeCompare(a.month));
+  const owned = active.find(e => e.month === wanted) ?? active.find(e => e.month === cur) ?? active[0];
+  const bonus = bonuses.find(b => b.month === owned?.month);
   const lastRejected = !pending && [...mine].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
   const rejected = lastRejected && lastRejected.status === "rejected" ? lastRejected : null;
   const open = months.some((m) => !m.status || m.status === "rejected" || m.status === "expired");
@@ -72,7 +81,7 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
       </div>
     </div>
   );
-  const form = <EnrollForm classId={classId} userId={user.id} months={months} defaultMonth={firstOpen.value} defaultTown={profile.town} deliveryBanner={delivery} />;
+  const form = <EnrollForm classId={classId} userId={user.id} months={months} defaultMonth={firstOpen.value} defaultTown={profile.town} deliveryBanner={delivery} bankDetails={<BankDetails amount={formatLKR(cls.fee)} />} />;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_420px]">
@@ -85,7 +94,7 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
             {cls.description && <p className="whitespace-pre-line text-sm text-muted-foreground">{cls.description}</p>}
             <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
               {cls.town && <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" />{tc(`towns.${cls.town}`)}</span>}
-              {sched(cls) && <span className="flex items-center gap-1.5"><CalendarClock className="h-4 w-4" />{sched(cls)}</span>}
+              {timetable && <span className="flex items-center gap-1.5"><CalendarClock className="h-4 w-4 shrink-0" />{isPaperClass ? tc("schedule.onlinePapers", { timetable }) : timetable}</span>}
             </div>
             <div className="grid grid-cols-3 gap-2 pt-1 sm:gap-3">
               {tiles.map(({ icon: I, label, hint }) => (
@@ -102,14 +111,13 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
         <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm space-y-2">
           <div className="flex items-center gap-2 font-semibold text-primary">
             <Info className="h-4.5 w-4.5 shrink-0" />
-            <span>භෞතික පන්ති (Physical) සහ සහන ගාස්තු (Discounts) පිළිබඳව:</span>
+            <span>{t("attendanceNote")}</span>
           </div>
           <ul className="list-disc list-inside text-xs text-muted-foreground space-y-1 pl-1">
-            <li>ඔබ භෞතිකව පන්තියට සම්බන්ධ වන්නේ නම් පහත පෝරමයේ <strong>&ldquo;පන්තියට සම්බන්ධ වන ආකාරය&rdquo;</strong> යටතේ ඔබේ මධ්‍යස්ථානය තෝරන්න.</li>
-            <li>2nd shy / 3rd shy පැරණි සිසුන් සහන ගාස්තු යටතේ ගෙවීම් කරන්නේ නම්, ඔබගේ පැරණි ශිෂ්‍ය අංකය / කාඩ්පත් අංකය <strong>&ldquo;විශේෂ සටහන්&rdquo;</strong> කොටසේ සඳහන් කරන්න.</li>
+            <li>{t("centerNote")}</li>
+            <li>{t("discountNote")}</li>
           </ul>
         </div>
-        <Card><CardContent className="pt-5 sm:pt-5"><BankDetails amount={formatLKR(cls.fee)} /></CardContent></Card>
         {mine.length > 0 && (
           <Card>
             <CardHeader><CardTitle className="text-base">{t("yourMonths")}</CardTitle></CardHeader>
@@ -135,11 +143,11 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
             <div className="flex items-start gap-3">
               <IconTile icon={CheckCircle2} tone="success" variant="solid" size="lg" />
               <div className="min-w-0">
-                <p className="font-display text-lg font-bold leading-snug">{t("ownedTitle")}</p>
+                <p className="font-display text-lg font-bold leading-snug">{t("ownedTitle")}{bonus && <Badge variant="success" className="ml-2">{tc(bonus.kind === "combo" ? "classTypes.Combo" : "free")}</Badge>}</p>
                 <p className="mt-0.5 text-sm text-muted-foreground">{t("ownedText", { month: f.month(owned.month) })}</p>
               </div>
             </div>
-            <ButtonLink href={`/dashboard/classes/${classId}`} variant="success" block className="mt-4">{t("openClass")} <ArrowRight /></ButtonLink>
+            <ButtonLink href={`/dashboard/classes/${classId}?month=${owned.month}`} variant="success" block className="mt-4">{t("openClass")} <ArrowRight /></ButtonLink>
           </div>
         )}
 
@@ -170,14 +178,6 @@ export default async function EnrollPage({ params, searchParams }: { params: Pro
           <Card>
             <CardHeader>
               <CardTitle className="leading-snug">{t("title")}</CardTitle>
-              <ol className="mt-2 grid grid-cols-3 gap-2">
-                {[t("stepPay"), t("stepUpload"), t("stepAccess")].map((label, i) => (
-                  <li key={label} className="flex flex-col items-center gap-1.5 rounded-xl bg-muted/60 px-2 py-2.5 text-center">
-                    <span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>
-                    <span className="text-xs font-medium leading-snug">{label}</span>
-                  </li>
-                ))}
-              </ol>
             </CardHeader>
             <CardContent className="space-y-4">
               {rejected && (

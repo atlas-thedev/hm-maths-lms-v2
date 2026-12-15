@@ -1,3 +1,4 @@
+import { recordingCounts } from "@/lib/recording-packs";
 import Link from "next/link";
 import { ArrowRight, Bell, CheckCircle2, CreditCard, Megaphone, Package, Pin, Truck, XCircle, type LucideIcon } from "lucide-react";
 import { requireUser } from "@/lib/auth";
@@ -46,13 +47,17 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const className = new Map((classes ?? []).map((c) => [c.id, c.title as string]));
   const seenAt = profile.notices_seen_at ?? new Date(Date.now() - 7 * 86400000).toISOString();
 
+  const counts = await recordingCounts();
   const fromNotification = (n: AppNotification): Item => {
+    const recording = counts.has(String(n.data.pack_id));
     const m = KIND_META[n.kind];
     const vars = { class: n.data.class ?? "", month: n.data.month ? f.month(n.data.month) : "", product: n.data.product ?? "" };
     return {
-      key: `n-${n.id}`, at: n.created_at, unread: !n.read_at, group: m.group, icon: m.icon, tone: m.tone, link: n.link,
+      key: `n-${n.id}`, at: n.created_at, unread: !n.read_at, group: m.group, icon: m.icon, tone: m.tone, link: recording && n.kind === "payment_approved" ? "/dashboard/study-packs" : n.link,
       title: n.kind === "update" ? (n.title ?? t("kinds.update.title")) : t(`kinds.${n.kind}.title`),
-      body: n.kind === "update" ? n.body : t(`kinds.${n.kind}.body`, vars),
+      body: n.kind === "update" ? n.body
+        : recording ? t(n.kind === "payment_approved" ? "recordingPackApproved" : "recordingPackRejected", vars)
+        : t(`kinds.${n.kind}.body`, vars),
       // Rejections show the reason; posted parcels show courier + tracking number.
       note: n.kind.endsWith("_rejected") ? n.data.note
         : n.kind === "tute_posted" ? [n.data.courier, n.data.tracking].filter(Boolean).join(" · ") || null

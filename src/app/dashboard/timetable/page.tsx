@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { myClassBonuses } from "@/lib/access-rules";
 import { CalendarDays, CalendarPlus, Clock } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { Card, CardContent, PageHeader, buttonVariants } from "@/components/ui";
@@ -16,17 +17,19 @@ export async function generateMetadata() {
 
 export default async function DashboardTimetablePage() {
   const { db, user, profile } = await requireUser();
-  const [entries, centers, t, f, { data: mine }, { data: eventsData }] = await Promise.all([
+  const [entries, centers, t, f, { data: mine }, { data: eventsData }, bonuses] = await Promise.all([
     getPublicTimetable(),
     getCenters(),
     getT("landing.timetablePage"),
     getFormat(),
     db.from("enrollments").select("class_id, status, month, access_until").eq("student_id", user.id).in("status", ["approved", "pending"]),
     db.from("events").select("id, title, starts_at, ends_at, venue").gte("starts_at", new Date().toISOString()).order("starts_at", { ascending: true }).limit(4),
+    myClassBonuses(),
   ]);
 
   const cur = currentMonth();
   const ownership: Record<string, "owned" | "pending"> = {};
+  for (const b of bonuses) ownership[b.class_id] = "owned";
   for (const e of (mine ?? []) as { class_id: string; status: string; month: string; access_until: string | null }[]) {
     if (e.status === "approved" && (e.access_until ? accessOpen(e) : e.month >= cur)) ownership[e.class_id] = "owned";
     else if (e.status === "pending" && !ownership[e.class_id]) ownership[e.class_id] = "pending";

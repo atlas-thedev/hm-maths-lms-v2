@@ -16,7 +16,7 @@ import { useT } from "@/i18n/client";
 import { deleteMarkAction, deletePaperAction, saveMarkAction, savePaperAction, searchStudentsAction, type StudentHit } from "./actions";
 
 export function PaperForm({ paper, newId, classes, today }: {
-  paper?: Paper; newId?: string; classes: Pick<ClassRow, "id" | "title">[]; today: string;
+  paper?: Paper; newId?: string; classes: Pick<ClassRow, "id" | "title" | "class_type">[]; today: string;
 }) {
   const t = useT("admin.papers.form");
   const tc = useT("common");
@@ -25,6 +25,8 @@ export function PaperForm({ paper, newId, classes, today }: {
   const [type, setType] = useState<string>(paper?.paper_type ?? "weekly");
   const [published, setPublished] = useState(paper?.is_published ?? true);
   const [onlineEnabled, setOnlineEnabled] = useState(Boolean(paper?.online_enabled));
+  const [classId, setClassId] = useState(paper?.class_id ?? "");
+  const isPaperClass = classes.some((cls) => cls.id === classId && cls.class_type === "Paper Class");
   return (
     <ActionForm action={savePaperAction} className="space-y-5">
       <input type="hidden" name="id" value={id} />
@@ -59,7 +61,7 @@ export function PaperForm({ paper, newId, classes, today }: {
         </Field>
       </div>
       <Field label={t("class")} htmlFor={`class-${id}`} hint={t("classHint")}>
-        <Select id={`class-${id}`} name="class_id" defaultValue={paper?.class_id ?? ""}>
+        <Select id={`class-${id}`} name="class_id" value={classId} onChange={(event) => setClassId(event.target.value)}>
           <option value="">{t("noClass")}</option>
           {classes.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
         </Select>
@@ -68,11 +70,11 @@ export function PaperForm({ paper, newId, classes, today }: {
         <Textarea id={`desc-${id}`} name="description" defaultValue={paper?.description ?? ""} placeholder={t("descriptionPlaceholder")} maxLength={2000} />
       </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label={t("paperFile")} hint={onlineEnabled ? "Required for Online Paper" : t("optional")}>
+        <Field label={t("paperFile")} hint={onlineEnabled ? t("questionRequired") : t("optional")}>
           <FileUpload bucket="papers" prefix={id} name="paper_path" accept="application/pdf,image/jpeg,image/png,image/webp" maxMB={25} defaultValue={paper?.paper_path} required={onlineEnabled} label={t("upload")} />
         </Field>
-        <Field label={t("answersFile")} hint={onlineEnabled ? "Required for Online (unlocks for students after upload)" : t("optional")}>
-          <FileUpload bucket="papers" prefix={id} name="answers_path" accept="application/pdf,image/jpeg,image/png,image/webp" maxMB={25} defaultValue={paper?.answers_path} required={onlineEnabled} label={t("upload")} />
+        <Field label={t("answersFile")} hint={onlineEnabled ? t("answersHint") : t("optional")}>
+          <FileUpload bucket="papers" prefix={id} name="answers_path" accept="application/pdf,image/jpeg,image/png,image/webp" maxMB={25} defaultValue={paper?.answers_path} label={t("upload")} />
         </Field>
       </div>
       <div className="rounded-2xl border bg-muted/20 p-4 space-y-4">
@@ -80,11 +82,11 @@ export function PaperForm({ paper, newId, classes, today }: {
           <span className="flex items-center gap-3">
             <IconTile icon={Globe} tone={onlineEnabled ? "info" : "neutral"} />
             <span>
-              <span className="block text-sm font-semibold">Online Timed Paper & Upload</span>
+              <span className="block text-sm font-semibold">{t("onlineTitle")}</span>
               <span className="block text-xs text-muted-foreground">
                 {onlineEnabled
-                  ? "Online students wait until physical class ends, then download, upload pages & get marked PDFs."
-                  : "Enable timed online sitting, +20 min grace uploads & separate online leaderboard."}
+                  ? t("onlineOn")
+                  : t("onlineOff")}
               </span>
             </span>
           </span>
@@ -93,26 +95,29 @@ export function PaperForm({ paper, newId, classes, today }: {
         </label>
         {onlineEnabled && (
           <div className="grid grid-cols-1 gap-4 border-t pt-4 sm:grid-cols-2">
-            <Field label="Physical Class Ends / Online Unlocks (SL Time)" htmlFor={`phys-end-${id}`} hint="Online students cannot download the paper before this time.">
-              <Input id={`phys-end-${id}`} name="physical_ends_at" type="datetime-local" defaultValue={isoToColomboLocal(paper?.physical_ends_at)} />
-            </Field>
-            <Field label="Online Closes At (SL Time)" htmlFor={`online-close-${id}`} hint="Normal submission deadline (before any +20 min grace).">
+            {!isPaperClass && (
+              <Field label={t("physicalEnd")} htmlFor={`phys-end-${id}`} hint={t("physicalEndHint")}>
+                <Input id={`phys-end-${id}`} name="physical_ends_at" type="datetime-local" defaultValue={isoToColomboLocal(paper?.physical_ends_at)} />
+              </Field>
+            )}
+            <Field label={t("closes")} htmlFor={`online-close-${id}`} hint={t("closesHint")}>
               <Input id={`online-close-${id}`} name="online_closes_at" type="datetime-local" defaultValue={isoToColomboLocal(paper?.online_closes_at)} />
             </Field>
-            <Field label="Online Opens Override (optional)" htmlFor={`online-open-${id}`} hint="Leave blank to unlock right when physical ends.">
-              <Input id={`online-open-${id}`} name="online_opens_at" type="datetime-local" defaultValue={isoToColomboLocal(paper?.online_opens_at)} />
+            <Field label={t("opens")} htmlFor={`online-open-${id}`} hint={t("opensHint")}>
+              <Input id={`online-open-${id}`} name="online_opens_at" type="datetime-local"
+                defaultValue={isoToColomboLocal(paper?.online_opens_at ?? (isPaperClass ? paper?.physical_ends_at : null))} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Duration (min)" htmlFor={`dur-${id}`}>
+              <Field label={t("durationMinutes")} htmlFor={`dur-${id}`}>
                 <Input id={`dur-${id}`} name="duration_minutes" type="number" min={15} max={600} defaultValue={paper?.duration_minutes ?? 150} />
               </Field>
-              <Field label="Grace Ext. (min)" htmlFor={`ext-${id}`}>
+              <Field label={t("extraMinutes")} htmlFor={`ext-${id}`}>
                 <Input id={`ext-${id}`} name="extension_minutes" type="number" min={0} max={60} defaultValue={paper?.extension_minutes ?? 20} />
               </Field>
             </div>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground sm:col-span-2">
               <Clock className="h-3.5 w-3.5 shrink-0 text-primary" />
-              All times are in Sri Lanka time (UTC+5:30). Online submissions are ranked separately from Physical Hall marks.
+              {t("timeZone")}
             </p>
           </div>
         )}

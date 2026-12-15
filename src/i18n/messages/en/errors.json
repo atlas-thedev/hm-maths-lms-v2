@@ -110,6 +110,8 @@
   "admin": {
     "titleRequired": "Title is required.",
     "classType": "Select a class type.",
+    "comboClasses": "Select at least two different classes for this combo.",
+    "freeBatchYears": "Select at least one valid A/L batch.",
     "invalidCenter": "Invalid center.",
     "fee": "Fee must be 0 or more.",
     "classSaved": "Class saved.",
@@ -251,7 +253,14 @@
       "hidden": "Study pack hidden from the Store.",
       "deleted": "Study pack deleted.",
       "hasOrders": "Students have already ordered this pack — hide it instead of deleting.",
-      "orderApproved": "Study pack approved! All included classes & months are unlocked."
+      "orderApproved": "Study Pack payment approved. Access is available now.",
+      "ruleExpiry": "Enter a valid future expiry in Sri Lanka time.",
+      "ruleFailed": "Could not change the recording rule.",
+      "ruleSaved": "Recording rule saved.",
+      "ruleRemoved": "Recording rule removed.",
+      "videoCount": "Add between 1 and 100 videos.",
+      "videoLink": "Enter a different valid YouTube link for video {line}.",
+      "videoTitle": "Video {n}"
     },
     "publicPaper": {
       "invalid": "Invalid paper request.",
@@ -278,6 +287,10 @@
     "deleteFailed": "Couldn't delete.",
     "marksInvalid": "Enter valid marks.",
     "marksTooHigh": "Marks can't be higher than the paper total.",
-    "markRemoved": "Mark removed."
+    "markRemoved": "Mark removed.",
+    "weeklyDate": "Choose a date on the weekly timetable.",
+    "questionRequired": "Upload the question paper PDF.",
+    "answersRequired": "Upload the marking scheme PDF.",
+    "closingTime": "The closing time must be after the opening time."
   }
 }
